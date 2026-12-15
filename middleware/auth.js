@@ -1,4 +1,4 @@
-import { User } from "../models/User.js";
+import { User } from "../models/User.models.js";
 import jwt from "jsonwebtoken";
 
 export async function requireAuth(req, res, next) {
@@ -8,7 +8,10 @@ export async function requireAuth(req, res, next) {
                 return res.status(401).json({error: "Unauthorized"});
             }
 
-            const decoded = jwt.verify(token, process.env.JWT_SECRET);
+            const decoded = jwt.verify(token, req.app.locals.jwtSecret);
+            if (!decoded.userId) {
+                return res.status(401).json({error: "Unauthorized"});
+            }
             const user = await User.findById(decoded.userId).select("-passwordHash").lean()
 
             if(!user){
