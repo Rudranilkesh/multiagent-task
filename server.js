@@ -6,7 +6,13 @@ import { errorHandler } from './data/assets.js';
 import connectDB from './config/db.js';
 import authRouter from './routes/authRoutes.js';
 
+const jwtSecret = process.env.JWT_SECRET;
+if (!jwtSecret?.trim()) {
+    throw new Error("JWT_SECRET must be set to a nonempty value");
+}
+
 const app = express();
+app.locals.jwtSecret = jwtSecret;
 
 app.use(cors({origin: process.env.CLIENT_URL, credentials: true}));
 app.use(cookieParser());
