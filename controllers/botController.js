@@ -1,28 +1,34 @@
 import Bot from '../models/Bot.model.js'
+import { ChatSession } from '../models/ChatSession.js'
 // List all bots belonging to the current user
 
 export async function listBots(req, res){
-    res.json({bots: await Bot.find({user: req.user._id}).sort({createdAt: -1}).lean()})
+    res.json({bots: await Bot.find({userId: req.user._id}).sort({createdAt: -1}).lean()})
 }
 
 //get a single bot by id for the current user
 export async function getBot(req, res){
-    const bot = await Bot.findOne({_id: req.params.id, user: req.user._id}).lean();
+    const bot = await Bot.findOne({_id: req.params.id, userId: req.user._id}).lean();
     if(!bot) return res.status(404).json({error: "Bot not found"});
     res.json({bot});
 }
 
 //create a new bot with the given settings
 export async function createBot(req, res){
-    const bot = await Bot.create({...req.body, user: req.user._id});
+    const bot = await Bot.create({...req.body, userId: req.user._id});
     res.status(201).json({bot});
 }
 
 //delete a bot and its chat history
 export async function deleteBot(req, res){
 
-    const deleted = await Bot.findOneAndDelete({_id: req.params.id, user: req.user._id});
+    const userId = req.user._id;
+    const deleted = await Bot.db.transaction(async session => {
+        const bot = await Bot.findOneAndDelete({_id: req.params.id, userId}, {session});
+        if(!bot) return false;
+        await ChatSession.deleteMany({botId: bot._id, userId}, {session});
+        return true;
+    });
     if(!deleted) return res.status(404).json({error: "Bot not found"});
-    await ChatSession.deleteMany({botId: req.params.id, userId: req.user._id});
     res.json({message: "Bot deleted"});
 }
