@@ -40,4 +40,9 @@ const taskSchema = new mongoose.Schema({
     durationMs: {type: Number, default: 0},
 }, {timestamps: true});
 
+taskSchema.index({ userId: 1, createdAt: -1 });
+taskSchema.index({ userId: 1, status: 1, completedAt: -1 });
+taskSchema.index({ userId: 1, updatedAt: -1 });
+taskSchema.index({ userId: 1, botId: 1 });
+
 export const Task = mongoose.model('Task', taskSchema);
