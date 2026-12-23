@@ -5,6 +5,7 @@ import "dotenv/config.js";
 import { errorHandler } from './data/assets.js';
 import connectDB from './config/db.js';
 import authRouter from './routes/authRoutes.js';
+import fileRouter from './routes/fileRoutes.js';
 
 const jwtSecret = process.env.JWT_SECRET;
 if (!jwtSecret?.trim()) {
@@ -21,6 +22,7 @@ app.use(express.json());
 app.get("/", (_req, res) => res.send("server is Live"));
 app.use("/api/auth", authRouter);
 app.use("/api/bots", (await import('./routes/botRoutes.js')).default);
+app.use("/api/files", fileRouter);
 
 app.use(errorHandler);
 connectDB();
