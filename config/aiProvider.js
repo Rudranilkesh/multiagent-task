@@ -10,7 +10,20 @@ export function getLanguageModel(){
 
     const baseURL = process.env.OPENROUTER_BASE_URL;
 
-    const openrouter = createOpenRouter({apikey, ...(baseURL ? {baseURL} : {})});
+    const openrouter = createOpenRouter({apiKey: apikey, ...(baseURL ? {baseURL} : {})});
 
     return openrouter(process.env.OPENROUTER_MODEL_NAME)
+}
+
+//Connect to openRouter image generation model
+export function getImageModel(){
+    const apiKey = process.env.OPENROUTER_API_KEY;
+
+    if(!apiKey){
+        console.log("OPENROUTER_API_KEY Not Provided");
+    }
+
+    const baseURL = process.env.OPENROUTER_BASE_URL;
+    const openrouter = createOpenRouter({apiKey, ...(baseURL ? {baseURL} : {})});
+    return openrouter.imageModel(process.env.OPENROUTER_IMAGE_MODEL)
 }
