@@ -1,18 +1,14 @@
-import { normalizeSearchResults, truncateText, validateUrl } from "../data/assets";
+import { normalizeSearchResults, truncateText, validateUrl } from "../data/assets.js";
 import {browserbase, Stagehand} from "@browserbasehq/stagehand"
 import Browserbase from "@browserbasehq/sdk";
 
 //create a Browserbase client using the API key
 
-import { normalizeSearchResults } from "../data/assets";
-import { validate } from "zod";
-
 function getBrowserbaseClient(){
-
-    const apikey = process.env.BROWSERBASE_API_KEY;
+    const apiKey = process.env.BROWSERBASE_API_KEY;
     
     if (!apiKey) throw new Error("BROWSERBASE_API_KEY is not configured in server environment variables."); 
-return { apikey, bb: new Browserbase({ apiKey }) };
+    return { apiKey, bb: new Browserbase({ apiKey }) };
 
 }
 
@@ -25,12 +21,12 @@ export async function performBrowserbaseSearch({query, maxResults= 5}){
 
     const response = await bb.search.web({query, numResults:maxResults,provider:"parallel", mode: "advanced"});
 
-    return {provider: "browserbase", query, results: normalizeSearchResults(response?.result)}
+    return {provider: "browserbase", query, results: normalizeSearchResults(response?.results)}
 }
 
 //Launch a cloud browserbase session wrapped with stagehand
 export async function createBrowserSession(){
-    const { apikey,bb } = getBrowserbaseClient();
+    const { apiKey, bb } = getBrowserbaseClient();
     const projectId = process.env.BROWSERBASE_PROJECT_ID;
     let browser = null;
     let stagehand = null;
@@ -38,7 +34,7 @@ export async function createBrowserSession(){
     let liveViewUrl = "";
 
     try {
-        browser = await browserbase.launch({apikey, ...(projectId ? {projectId} : {}),
+        browser = await browserbase.launch({apiKey, ...(projectId ? {projectId} : {}),
     browserSettings: {blockedAds: true, solveCaptions: true, recordSession: true, logSession: true}});
 
     if(browser.sessionId){
@@ -49,8 +45,22 @@ export async function createBrowserSession(){
     stagehand = await Stagehand.create({browser})
     page = await stagehand.browser.context.activePage();
     } catch (error) {
-        await browser?.close?.().catch(()=>{});
-        throw new Error(`Browserbase cloud browser session failed: ${error.message}`);
+        const sessionId = browser?.sessionId || "";
+        const closeErrors = [];
+        try {
+            await stagehand?.close();
+        } catch (closeError) {
+            closeErrors.push(closeError);
+        }
+        try {
+            await browser?.close();
+        } catch (closeError) {
+            closeErrors.push(closeError);
+        }
+        const wrappedError = new Error(`Browserbase cloud browser session failed: ${error.message}`);
+        wrappedError.sessionId = sessionId;
+        wrappedError.cleanupErrors = closeErrors;
+        throw wrappedError;
     }
 
     const sessionId = browser.sessionId || "";
@@ -62,11 +72,22 @@ export async function createBrowserSession(){
         stagehand,
         page,
         async close(){
-            await stagehand?.close().catch(() => {});
-            await browser?.close().catch(() => {});
+            const closeErrors = {};
+            await stagehand?.close().catch((error) => { closeErrors.stagehand = error; });
+            await browser?.close().catch((error) => { closeErrors.browser = error; });
+            let releaseRequested = false;
+            let releaseConfirmed = false;
+            let releaseError = null;
             if(sessionId) {
-                await bb.sessions.update(sessionId, {...(projectId ? { projectId } : {}), status: "REQUEST_RELEASE"}).catch(()=> {})
+                releaseRequested = true;
+                try {
+                    await bb.sessions.update(sessionId, {...(projectId ? { projectId } : {}), status: "REQUEST_RELEASE"});
+                    releaseConfirmed = true;
+                } catch (error) {
+                    releaseError = error;
+                }
             }
+            return { sessionId, closeErrors, releaseRequested, releaseConfirmed, releaseError };
         }
     }
 }
@@ -117,7 +138,7 @@ export async function browserExtractText(session){
                 const links = Array.from(document.querySelectorAll("a[href]")).map((a)=>({
                     text: (a.innerText || "").trim().slice(0,80),
                     href: typeof a.href === "string" ? a.href : a.getAttribute("href") || "",
-                })).filter((l)=> l.href.startWith("http://") || l.href.startsWith("https://")).slice(0,20);
+                })).filter((l)=> l.href.startsWith("http://") || l.href.startsWith("https://")).slice(0,20);
 
                 return {title, text, links}
         })
@@ -132,7 +153,7 @@ export async function browserExtractText(session){
     return {
         url: await page.url(),
         title: data.title || (await page.title().catch(() => "")),
-        text: truncateText,
+        text: truncatedText,
         links: data.links || [],
     }
 }

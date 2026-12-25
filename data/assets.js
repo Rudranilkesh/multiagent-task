@@ -202,8 +202,8 @@ export function buildSynthesisPrompt(userPromptContent, findingsText) {
 
 // Map an abort signal or error into a final task status and message
 export const resolveTaskAbortError = (signal, err) => {
-    const isCancelled = signal.aborted && signal.reason === "cancelled_by_user";
-    const isTimeout = signal.aborted && signal.reason === "task_timeout";
+    const isCancelled = signal?.aborted && signal.reason === "cancelled_by_user";
+    const isTimeout = signal?.aborted && signal.reason === "task_timeout";
     const errMsg = isCancelled ? "Task was cancelled by user." : isTimeout ? "Task exceeded maximum execution timeout." : err?.message || "Task execution failed.";
     return { errMsg, status: isCancelled ? "cancelled" : "failed" };
 };

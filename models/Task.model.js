@@ -26,6 +26,8 @@ const fileRefSchema = new mongoose.Schema({
 
 const taskSchema = new mongoose.Schema({
     userId: {
+        type: mongoose.Schema.Types.ObjectId, ref: "User", default: null},
+    botId: {
         type: mongoose.Schema.Types.ObjectId, ref: "Bot", default: null},
     title: {type: String, required: true, trim: true, maxlength: 200},
     description: {type: String, required: true, maxlength: 8000},

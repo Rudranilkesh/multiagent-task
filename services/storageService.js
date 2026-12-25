@@ -1,5 +1,5 @@
 import {FileRecord} from "../models/FileRecord.model.js";
-import { sanitizeFilenameWithExtension} from "../data/assets.js";
+import { getMimeType, sanitizeFilenameWithExtension} from "../data/assets.js";
 
 // Read binary file content from MongoDB (data is excluded by default via select: false)
 
@@ -26,7 +26,7 @@ export async function savePrivateFile({userId, taskId = null, botId = null, orig
         throw new Error("A valid file buffer is required.")
     }
 
-    const { safeName, format: resolveFormat } = sanitizeFilenameWithExtension(originalName, format || "txt");
+    const { safeName, format: resolvedFormat } = sanitizeFilenameWithExtension(originalName, format || "txt");
 
     return FileRecord.create({
         userId,
