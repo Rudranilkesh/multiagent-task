@@ -95,13 +95,13 @@ export async function createBrowserSession(){
 
 // Open a URL in the browser and return its title, text, and links
 export async function browserNavigate(session, rawUrl) {
-    const safeUrl = validateUrl(rawUrl);
+    const safeUrl = await validateUrl(rawUrl);
     const page = session.page;
     await page.goto(safeUrl);
     await page.waitForLoadState('domcontentloaded').catch(() => {});
 
     const finalUrl = await page.url();
-    validateUrl(finalUrl);
+    await validateUrl(finalUrl);
 
     const extracted = await browserExtractText(session);
 

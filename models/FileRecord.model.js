@@ -22,7 +22,7 @@ const FileRecordSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
-  mimType: {
+  mimeType: {
     type: String,
     required: true,
   },

@@ -1,10 +1,13 @@
 import { browserExtractText, browserNavigate, createBrowserSession, performBrowserbaseSearch } from "./browserService.js";
-import { buildRequestBody, formatReportContent, sanitizeHttpHeaders, TOOL_TIMEOUT_MS, truncateText, validateUrl } from "../data/assets.js";
+import { buildRequestBody, formatReportContent, isPublicAddress, sanitizeHttpHeaders, TOOL_TIMEOUT_MS, truncateText, validateUrl } from "../data/assets.js";
 import axios from "axios";
 import { savePrivateFile } from "./storageService.js";
 import { getImageModel } from "../config/aiProvider.js";
 import { generateImage, tool } from "ai";
 import { z } from "zod";
+import { lookup } from "node:dns";
+import http from "node:http";
+import https from "node:https";
 
 // Run Browser actions in series
 
@@ -44,7 +47,7 @@ async function executeHttpRequest(args, ctx) {
     }
 
     // Validate URL
-    const targetUrl = new URL(validateUrl(args.url));
+    const targetUrl = new URL(await validateUrl(args.url));
     if(args.queryParams && typeof args.queryParams === "object"){
         for (const [k, v] of Object.entries(args.queryParams)){
             if(v != undefined && v != null){
@@ -56,6 +59,22 @@ async function executeHttpRequest(args, ctx) {
     // Strip sensitive headers
     const headers = sanitizeHttpHeaders(args.headers);
     const bodyStr = buildRequestBody(method, args.body, headers);
+
+    const resolvedAddresses = await new Promise((resolve, reject) => {
+        lookup(targetUrl.hostname, { all: true }, (error, addresses) => {
+            if (error) reject(error);
+            else resolve(addresses);
+        });
+    });
+    if (!resolvedAddresses.length || resolvedAddresses.some(({ address }) => !isPublicAddress(address))) {
+        throw new Error(`Access to internal host "${targetUrl.hostname}" is blocked.`);
+    }
+    const pinnedAddress = resolvedAddresses[0];
+    const pinnedLookup = (_hostname, _options, callback) => {
+        callback(null, pinnedAddress.address, pinnedAddress.family);
+    };
+    const httpAgent = new http.Agent({ lookup: pinnedLookup });
+    const httpsAgent = new https.Agent({ lookup: pinnedLookup });
 
     // Execute fetch with both tool timeout and parent task abort signal
     const controller = new AbortController();
@@ -75,6 +94,8 @@ async function executeHttpRequest(args, ctx) {
             transformResponse: [(d) => d],
             signal: controller.signal,
             timeout: TOOL_TIMEOUT_MS,
+            httpAgent,
+            httpsAgent,
         });
         const data = truncateText(response.data, 12000);
         return {
@@ -97,11 +118,12 @@ export async function executeGenerateReport(filename, format, content, ctx){
     
     const buffer = Buffer.from(textContent, "utf8");
     const fileRecord = await savePrivateFile({
-        userId: ctx.user_id,
+        userId: ctx.user._id,
         taskId: ctx.taskId || null,
         botId: ctx.bot._id,
         originalName: filename,
         format: rawFormat,
+        mimeType: rawFormat === "json" ? "application/json" : "text/plain",
         buffer,
     })
 
