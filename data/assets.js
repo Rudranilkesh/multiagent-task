@@ -1,5 +1,7 @@
 import path from "node:path";
 import mime from "mime-types";
+import { lookup } from "node:dns/promises";
+import net from "node:net";
 
 // Task Constants, Execution Limits & File Intent Detection
 export const MAX_CONCURRENT_TASKS_PER_USER = 3;
@@ -50,8 +52,42 @@ export function buildContentDisposition(downloadName, inline = false) {
     return `${inline ? "inline" : "attachment"}; filename="${downloadName}"; filename*=UTF-8''${encodedName}`;
 }
 
-// Allow only public http/https URLs and block internal hosts
-export function validateUrl(rawUrl) {
+export function isPublicAddress(address) {
+    const version = net.isIP(address);
+    if (!version) return false;
+
+    if (version === 4) {
+        const parts = address.split(".").map(Number);
+        const [a, b] = parts;
+        return !(
+            a === 0 ||
+            a === 10 ||
+            a === 127 ||
+            (a === 169 && b === 254) ||
+            (a === 172 && b >= 16 && b <= 31) ||
+            (a === 192 && b === 168) ||
+            (a === 100 && b >= 64 && b <= 127) ||
+            (a === 198 && (b === 18 || b === 19)) ||
+            (a >= 224)
+        );
+    }
+
+    const normalized = address.toLowerCase().split("%")[0];
+    return !(
+        normalized === "::" ||
+        normalized === "::1" ||
+        normalized.startsWith("fc") ||
+        normalized.startsWith("fd") ||
+        normalized.startsWith("fe8") ||
+        normalized.startsWith("fe9") ||
+        normalized.startsWith("fea") ||
+        normalized.startsWith("feb") ||
+        normalized.startsWith("::ffff:")
+    );
+}
+
+// Allow only public http/https URLs and block internal hosts and resolved addresses
+export async function validateUrl(rawUrl) {
     let parsed;
     try {
         parsed = new URL(rawUrl);
@@ -61,8 +97,21 @@ export function validateUrl(rawUrl) {
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
         throw new Error(`Protocol "${parsed.protocol}" is not allowed.`);
     }
+    if (parsed.username || parsed.password) {
+        throw new Error("URL credentials are not allowed.");
+    }
     const host = parsed.hostname.toLowerCase();
-    if (!host || host === "localhost" || host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".localhost") || host === "127.0.0.1" || host === "0.0.0.0" || host === "::1") {
+    if (!host || host === "localhost" || host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".localhost")) {
+        throw new Error(`Access to internal host "${host}" is blocked.`);
+    }
+
+    let addresses;
+    try {
+        addresses = net.isIP(host) ? [{ address: host }] : await lookup(host, { all: true });
+    } catch {
+        throw new Error(`Unable to resolve host "${host}".`);
+    }
+    if (!addresses.length || addresses.some(({ address }) => !isPublicAddress(address))) {
         throw new Error(`Access to internal host "${host}" is blocked.`);
     }
     return parsed.toString();

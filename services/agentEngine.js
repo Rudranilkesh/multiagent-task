@@ -19,7 +19,7 @@ import {
 // Add an item to a task array in MongoDB and keep only the latest items
 async function pushLatestTaskField(task, field, entry, limit){
     if (!Array.isArray(task[field])) task[field] = [];
-    await task.updateOne({ _id: task._id }, { $push: { [field]: { $each: [entry], $slice: -limit } } });
+    await task.updateOne({ $push: { [field]: { $each: [entry], $slice: -limit } } });
     if (task[field].length >= limit) task[field].shift();
     task[field].push(entry);
 }
@@ -54,7 +54,7 @@ async function failTask(task, errorMsg, status = "failed"){
     const completedAt = new Date();
     const durationMs = task.startedAt ? completedAt.getTime() - task.startedAt.getTime() : 0;
     Object.assign(task, { status, error: errorMsg, completedAt, durationMs })
-    await task.updateOne({ _id: task._id }, { $set: { status, error: errorMsg, completedAt, durationMs } });
+    await task.updateOne({ $set: { status, error: errorMsg, completedAt, durationMs } });
     await appendTaskLog(task, {type: status, message: errorMsg})
 }
 
@@ -66,7 +66,7 @@ async function finalizeOutput(model, systemPrompt, userPromptContent, result, to
 
     if (finalContent && toolActivity.length > 0){
         try {
-            await onStepLog({
+            await onStepLog?.({
                 type: "planning",
                 message: "Synthesizing findings and formulating response"
             })
@@ -84,6 +84,7 @@ async function finalizeOutput(model, systemPrompt, userPromptContent, result, to
             })
             if(synthesisResult.text) finalContent = synthesisResult.text;
         } catch (error) {
+            if (signal?.aborted) throw error;
             console.error("[AgentEngine] Final synthesis error:", error.message);
         }
     }
@@ -121,7 +122,17 @@ export async function runUnifiedAgentLoop(user, bot, systemPrompt = "", messages
                 if (toolCalls?.length){
                     const resultsById = Object.fromEntries((toolResults || []).map(r => [r.toolCallId, r]));
                     for (const tc of toolCalls){
-                        const callArgs = tc.input ?? tc.args ?? {};
+                        const callArgs = { ...(tc.input ?? tc.args ?? {}) };
+                        if (callArgs && typeof callArgs === "object" && typeof callArgs.url === "string") {
+                            try {
+                                const parsed = new URL(callArgs.url);
+                                parsed.username = "";
+                                parsed.password = "";
+                                callArgs.url = parsed.toString();
+                            } catch {
+                                callArgs.url = "[invalid URL]";
+                            }
+                        }
                         const progressMsg = getToolProgressLabel(tc.toolName, callArgs);
                         const tr = resultsById[tc.toolCallId];
                         const errStr = tr?.isError ? tr.output?.error : String(tr?.output?.error || "");
@@ -171,7 +182,7 @@ async function completeTask(task, result){
     const completedAt = new Date();
     const durationMs = task.startedAt ? completedAt.getTime() - task.startedAt.getTime() : 0;
     Object.assign(task, { status: "completed", finalResult: result.finalContent, completedAt, durationMs })
-    await task.updateOne({ _id: task._id }, {
+    await task.updateOne({
         $set: { status: "completed", finalResult: result.finalContent, completedAt, durationMs },
         $push: { generatedFiles: { $each: result.generatedFiles || [] } },
     });
@@ -207,7 +218,7 @@ export async function startTaskExecution(taskId, userId){
                 bot,
                 systemPrompt,
                 [{ role: "user", content: `Task Title: ${task.title}\nInstructions:\n${task.description}` }],
-                controller,
+                controller.signal,
                 taskId,
                 MAX_TASK_STEPS,
                 (log) => appendTaskLog(task, log),
@@ -217,7 +228,7 @@ export async function startTaskExecution(taskId, userId){
         } catch (error) {
             const task = await Task.findOne({ _id: taskId, userId });
             if(task){
-                const { errMsg, status } = resolveTaskAbortError(controller, error);
+                const { errMsg, status } = resolveTaskAbortError(controller.signal, error);
                 await failTask(task, errMsg, status);
             }
         }
