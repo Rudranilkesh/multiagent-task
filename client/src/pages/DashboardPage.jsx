@@ -10,7 +10,7 @@ import { StatusBadge } from "../components/ui/StatusBadge.jsx";
 import { EmptyState } from "../components/ui/EmptyState.jsx";
 import { LoadingState } from "../components/ui/LoadingState.jsx";
 import { BotAvatar, formatDate } from "../utils/botIcons.jsx";
-import { DUMMY_DASHBOARD } from "../assets/assets.js";
+import { api } from "../services/api.js";
 
 export function DashboardPage() {
     const navigate = useNavigate();
@@ -26,7 +26,7 @@ export function DashboardPage() {
 
     const loadDashboard = async () => {
         try {
-            const dashRes = DUMMY_DASHBOARD;
+            const dashRes = await api.get("/api/tasks/dashboard");
             setData(dashRes);
             const activeBots = dashRes.activeBots || [];
             setBots(activeBots);
@@ -54,6 +54,17 @@ export function DashboardPage() {
         if (!quickPrompt.trim()) {
             toast.error("Please enter task instructions.");
             return;
+        }
+        setSubmitting(true);
+        try {
+            await api.post("/api/tasks", { botId: selectedBotId, description: quickPrompt.trim() });
+            toast.success("Task started");
+            setQuickPrompt("");
+            navigate("/tasks");
+        } catch (err) {
+            toast.error(err.response?.data?.error || "Failed to create task.");
+        } finally {
+            setSubmitting(false);
         }
     };
 
@@ -103,7 +114,7 @@ export function DashboardPage() {
     return (
         <AppLayout
             title="Dashboard"
-            subtitle="Your work. Your bots. Your automation."
+            subtitle="Workspace overview"
             actions={
                 <div className="flex items-center gap-2">
                     <Link to="/bots/new">
@@ -122,6 +133,14 @@ export function DashboardPage() {
             }
         >
             {error && <div className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-400">{error}</div>}
+
+            <section className="dashboard-sky crossing">
+                <div>
+                    <img src="/logo.svg" alt="" width="36" />
+                    <h2>Many agents. One command.</h2>
+                </div>
+                <Link to="/bots" className="orbit-link">My bots <ArrowRight size={16} /></Link>
+            </section>
 
             {/* Overview Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">

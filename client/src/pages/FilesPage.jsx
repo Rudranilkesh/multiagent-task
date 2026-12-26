@@ -9,7 +9,7 @@ import { EmptyState } from "../components/ui/EmptyState.jsx";
 import { LoadingState } from "../components/ui/LoadingState.jsx";
 import { ConfirmDialog } from "../components/ui/Modal.jsx";
 import { formatBytes, formatDate } from "../utils/botIcons.jsx";
-import { DUMMY_FILES } from "../assets/assets.js";
+import { api } from "../services/api.js";
 
 const FORMAT_FILTERS = ["all", "ts", "csv", "json", "txt", "png"];
 
@@ -22,8 +22,8 @@ export function FilesPage() {
 
     const loadFiles = useCallback(async (fmt) => {
         try {
-            const res = { files: DUMMY_FILES };
-            setFiles(res.files || []);
+            const { files: liveFiles } = await api.get("/api/files", {params: {format: fmt}});
+            setFiles(liveFiles || []);
         } catch (err) {
             toast.error(err.message || "Failed to load files.");
         } finally {
@@ -37,6 +37,17 @@ export function FilesPage() {
 
     const handleDelete = async () => {
         if (!deleteTarget) return;
+        setDeleting(true);
+        try {
+            await api.delete(`/api/files/${deleteTarget._id}`);
+            toast.success("File deleted");
+            setDeleteTarget(null);
+            await loadFiles(formatFilter);
+        } catch (err) {
+            toast.error(err.response?.data?.error || "Failed to delete file.");
+        } finally {
+            setDeleting(false);
+        }
     };
 
     const columns = [
@@ -83,7 +94,7 @@ export function FilesPage() {
             className: "text-right",
             render: (row) => (
                 <div className="flex items-center justify-end gap-1.5">
-                    <a href={"#"} download={row.originalName}>
+                    <a href={api.fileDownloadUrl(row._id)} download={row.originalName}>
                         <Button variant="outline" size="sm">
                             <Download className="size-3.5" />
                             Download
