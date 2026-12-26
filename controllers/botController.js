@@ -1,3 +1,4 @@
+import { FileRecord } from "../models/FileRecord.model.js";
 import Bot from '../models/Bot.model.js'
 import { ChatSession } from '../models/ChatSession.js'
 // List all bots belonging to the current user
@@ -27,6 +28,7 @@ export async function deleteBot(req, res){
         const bot = await Bot.findOneAndDelete({_id: req.params.id, userId}, {session});
         if(!bot) return false;
         await ChatSession.deleteMany({botId: bot._id, userId}, {session});
+        await FileRecord.deleteMany({botId: bot._id, userId, taskId: null}, {session});
         return true;
     });
     if(!deleted) return res.status(404).json({error: "Bot not found"});

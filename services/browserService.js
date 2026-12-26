@@ -14,18 +14,20 @@ function getBrowserbaseClient(){
 
 
 //run a live web search ia Browserbase's search API
-export async function performBrowserbaseSearch({query, maxResults= 5}){
+export async function performBrowserbaseSearch({query, maxResults= 5, signal}){
     if (!query) throw new Error("Search query cannot be empty.");
     
     const {bb} = getBrowserbaseClient();
 
-    const response = await bb.search.web({query, numResults:maxResults,provider:"parallel", mode: "advanced"});
+    const response = await bb.search.web({query, numResults:maxResults,provider:"parallel", mode: "advanced"}, {signal});
 
     return {provider: "browserbase", query, results: normalizeSearchResults(response?.results)}
 }
 
 //Launch a cloud browserbase session wrapped with stagehand
 export async function createBrowserSession(){
+    const server = process.env.BROWSERBASE_PUBLIC_EGRESS_PROXY?.trim();
+    if (!server) throw new Error("Browser navigation requires a public-only egress proxy.");
     const { apiKey, bb } = getBrowserbaseClient();
     const projectId = process.env.BROWSERBASE_PROJECT_ID;
     let browser = null;
@@ -35,6 +37,7 @@ export async function createBrowserSession(){
 
     try {
         browser = await browserbase.launch({apiKey, ...(projectId ? {projectId} : {}),
+    proxies: [{type: "external", server}],
     browserSettings: {blockedAds: true, solveCaptions: true, recordSession: true, logSession: true}});
 
     if(browser.sessionId){
@@ -121,6 +124,7 @@ export async function browserExtractText(session){
     let data = {title: "", text: "", links: []}
 
     for (let attempt = 0; attempt < 3; attempt++) {
+        await validateUrl(await page.url());
         try {
             await page.waitForLoadState('domcontentloaded').catch(()=>{});
             data = await page.evaluate(()=>{
@@ -151,7 +155,7 @@ export async function browserExtractText(session){
     const truncatedText = truncateText(data.text, 3500, "characters")
 
     return {
-        url: await page.url(),
+        url: await validateUrl(await page.url()),
         title: data.title || (await page.title().catch(() => "")),
         text: truncatedText,
         links: data.links || [],
