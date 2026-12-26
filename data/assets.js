@@ -69,12 +69,18 @@ export function isPublicAddress(address) {
         ["203.0.113.0", 24, "ipv4"],
         ["224.0.0.0", 4, "ipv4"],
         ["240.0.0.0", 4, "ipv4"],
-        ["::", 128, "ipv6"],
-        ["::1", 128, "ipv6"],
+        ["::", 96, "ipv6"],
         ["fc00::", 7, "ipv6"],
         ["fe80::", 10, "ipv6"],
         ["ff00::", 8, "ipv6"],
-    ]) blocked.addSubnet(range, prefix, family);
+    ]) {
+        blocked.addSubnet(range, prefix, family);
+        // 6to4 embeds the IPv4 network immediately after 2002::/16.
+        if (family === "ipv4") {
+            const hex = Buffer.from(range.split(".").map(Number)).toString("hex");
+            blocked.addSubnet("2002:" + hex.slice(0, 4) + ":" + hex.slice(4) + "::", 16 + prefix, "ipv6");
+        }
+    }
 
     const cleanAddress = address.toLowerCase().replace(/^\[|\]$/g, "").split("%")[0];
     if (cleanAddress.startsWith("::ffff:")) return false;
@@ -305,7 +311,9 @@ export function errorHandler(err, _req, res, _next) {
         return res.status(409).json({ error: "A record with this value already exists." });
     }
 
-    const status = err.statusCode || err.status || 500;
+    const status = [err.statusCode, err.status].find(code =>
+        Number.isInteger(code) && code >= 400 && code <= 599
+    ) ?? 500;
     const isServerErr = status >= 500;
 
     if (isServerErr && process.env.NODE_ENV !== "production") {

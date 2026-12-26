@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 
 const botSchema = new mongoose.Schema({
+    chatEpoch: { type: mongoose.Schema.Types.ObjectId, select: false },
     userId: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',

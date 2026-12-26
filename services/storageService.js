@@ -21,14 +21,14 @@ export async function deletePrivateFile(fileRecord){
 }
 
 //store an upload or bot-generated file Buffer directly in MongoDB
-export async function savePrivateFile({userId, taskId = null, botId = null, originalName,buffer,mimeType,format}){
+export async function savePrivateFile({pendingFiles, userId, taskId = null, botId = null, originalName,buffer,mimeType,format}){
     if(!buffer || !Buffer.isBuffer(buffer)){
         throw new Error("A valid file buffer is required.")
     }
 
     const { safeName, format: resolvedFormat } = sanitizeFilenameWithExtension(originalName, format || "txt");
 
-    return FileRecord.create({
+    const file = new FileRecord({
         userId,
         taskId,
         botId,
@@ -37,5 +37,9 @@ export async function savePrivateFile({userId, taskId = null, botId = null, orig
         format: resolvedFormat,
         size: buffer.length,
         data: buffer,
-    })
+    });
+    if (!pendingFiles) return file.save();
+    await file.validate();
+    pendingFiles.push(file);
+    return file;
 }

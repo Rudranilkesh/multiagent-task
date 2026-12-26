@@ -13,6 +13,7 @@ import https from "node:https";
 
 function runBrowserTool(ctx, action, fn) {
     const run = async () => {
+        ctx.signal?.throwIfAborted();
         try {
             if(!ctx.browserSessionPromise){
                 ctx.browserSessionPromise = createBrowserSession().then((s)=>{
@@ -24,7 +25,15 @@ function runBrowserTool(ctx, action, fn) {
                 })
             }
             const session = await ctx.browserSessionPromise;
-            const result = await fn(session);
+            ctx.signal?.throwIfAborted();
+            const abort = () => session.browser.close().catch(() => {});
+            ctx.signal?.addEventListener("abort", abort, {once: true});
+            let result;
+            try {
+                result = await fn(session);
+            } finally {
+                ctx.signal?.removeEventListener("abort", abort);
+            }
             await ctx.onBrowserActivity?.({
                 action,
                 url: result.url,
@@ -77,6 +86,7 @@ async function executeHttpRequest(args, ctx) {
     const httpsAgent = new https.Agent({ lookup: pinnedLookup });
 
     // Execute fetch with both tool timeout and parent task abort signal
+    ctx.signal?.throwIfAborted();
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), TOOL_TIMEOUT_MS);
     const abortHandler = () => controller.abort();
@@ -118,6 +128,7 @@ export async function executeGenerateReport(filename, format, content, ctx){
     
     const buffer = Buffer.from(textContent, "utf8");
     const fileRecord = await savePrivateFile({
+        pendingFiles: ctx.pendingFiles,
         userId: ctx.user._id,
         taskId: ctx.taskId || null,
         botId: ctx.bot._id,
@@ -150,6 +161,7 @@ export async function executeGenerateImage(prompt, filename, aspectRatio, ctx){
     const mimeType = image.mediaType || 'image/png';
     const ext = mimeType.split("/")[1]?.replace("jpeg", "jpg") || "png";
     const fileRecord = await savePrivateFile({
+        pendingFiles: ctx.pendingFiles,
         userId: ctx.user._id,
         taskId: ctx.taskId || null,
         botId: ctx.bot._id,
@@ -184,7 +196,7 @@ export function buildBotTools(ctx){
                 maxResults: z.number().int().min(1).max(10).default(5).describe("Number of results to return (1-10)."),
             }),
             execute: async ({query, maxResults}) =>{
-                return performBrowserbaseSearch({query, maxResults})
+                return performBrowserbaseSearch({query, maxResults, signal: ctx.signal})
             }
         })
     }

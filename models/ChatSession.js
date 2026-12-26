@@ -17,7 +17,7 @@ const chatMessageSchema = new mongoose.Schema({
             size: Number,
         }],
         default: []
-    }, timestamps: {type: Date, default: Date.now}
+    }, timestamp: {type: Date, default: Date.now}
 }, { _id: true})
 
 const chatSessionSchema = new mongoose.Schema({

@@ -6,6 +6,7 @@ import { getLanguageModel } from "../config/aiProvider.js";
 import { buildBotTools } from "./toolRegistry.js";
 import {
     activeTaskControllers,
+    hasTaskCapacity,
     buildSynthesisPrompt,
     buildSystemPrompt,
     collectToolFindings,
@@ -104,7 +105,8 @@ async function finalizeOutput(model, systemPrompt, userPromptContent, result, to
 export async function runUnifiedAgentLoop(user, bot, systemPrompt = "", messages, signal, taskId = null, maxSteps = 20, onStepLog, onBrowserActivity){
     const model = getLanguageModel();
     const generatedFiles = [];
-    const ctx = { user, bot, taskId, signal, browserSession: null, generatedFiles, onBrowserActivity };
+    const pendingFiles = taskId ? undefined : [];
+    const ctx = { user, bot, taskId, pendingFiles, signal, browserSession: null, generatedFiles, onBrowserActivity };
     const tools = buildBotTools(ctx);
     const toolActivity = [];
 
@@ -163,7 +165,7 @@ export async function runUnifiedAgentLoop(user, bot, systemPrompt = "", messages
             onBrowserActivity
         )
 
-        return { status: "completed", finalContent, toolActivity, generatedFiles };
+        return { status: "completed", finalContent, toolActivity, generatedFiles, pendingFiles };
     } catch (error) {
         const resolved = resolveTaskAbortError(signal, error);
         const wrapped = new Error(resolved.errMsg);
@@ -194,6 +196,12 @@ async function completeTask(task, result){
 export async function startTaskExecution(taskId, userId){
     if(activeTaskControllers.has(`${String(userId)}:${String(taskId)}`)) return;
 
+    // Admission can change while a task is being persisted.
+    if (!hasTaskCapacity(userId)) {
+        const task = await Task.findOne({ _id: taskId, userId });
+        if (task) await failTask(task, "Concurrent task limit reached. Please retry.");
+        return;
+    }
     await withTaskController(userId, taskId, async (controller) => {
         try {
             const task = await Task.findOne({ _id: taskId, userId });
@@ -236,7 +244,7 @@ export async function startTaskExecution(taskId, userId){
 }
 
 // AI chat reply using the recent message history
-export async function runAIchat({user, bot, chatSession, userMessage}){
+export async function runAIchat({user, bot, chatSession, userMessage, signal}){
     const history = (chatSession.messages || []).slice(-10).map((m) => ({
         role: m.role,
         content: m.content,
@@ -249,12 +257,13 @@ export async function runAIchat({user, bot, chatSession, userMessage}){
         bot,
         systemPrompt,
         history,
-        undefined,
+        signal,
         null,
         10
     );
 
     return {
+        pendingFiles: result.pendingFiles,
         content: result.finalContent,
         toolCalls: result.toolActivity || [],
         generatedFiles: result.generatedFiles || [],
