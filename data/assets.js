@@ -53,37 +53,33 @@ export function buildContentDisposition(downloadName, inline = false) {
 }
 
 export function isPublicAddress(address) {
-    const version = net.isIP(address);
-    if (!version) return false;
+    const blocked = new net.BlockList();
+    for (const [range, prefix, family] of [
+        ["0.0.0.0", 8, "ipv4"],
+        ["10.0.0.0", 8, "ipv4"],
+        ["100.64.0.0", 10, "ipv4"],
+        ["127.0.0.0", 8, "ipv4"],
+        ["169.254.0.0", 16, "ipv4"],
+        ["172.16.0.0", 12, "ipv4"],
+        ["192.0.0.0", 24, "ipv4"],
+        ["192.0.2.0", 24, "ipv4"],
+        ["192.168.0.0", 16, "ipv4"],
+        ["198.18.0.0", 15, "ipv4"],
+        ["198.51.100.0", 24, "ipv4"],
+        ["203.0.113.0", 24, "ipv4"],
+        ["224.0.0.0", 4, "ipv4"],
+        ["240.0.0.0", 4, "ipv4"],
+        ["::", 128, "ipv6"],
+        ["::1", 128, "ipv6"],
+        ["fc00::", 7, "ipv6"],
+        ["fe80::", 10, "ipv6"],
+        ["ff00::", 8, "ipv6"],
+    ]) blocked.addSubnet(range, prefix, family);
 
-    if (version === 4) {
-        const parts = address.split(".").map(Number);
-        const [a, b] = parts;
-        return !(
-            a === 0 ||
-            a === 10 ||
-            a === 127 ||
-            (a === 169 && b === 254) ||
-            (a === 172 && b >= 16 && b <= 31) ||
-            (a === 192 && b === 168) ||
-            (a === 100 && b >= 64 && b <= 127) ||
-            (a === 198 && (b === 18 || b === 19)) ||
-            (a >= 224)
-        );
-    }
-
-    const normalized = address.toLowerCase().split("%")[0];
-    return !(
-        normalized === "::" ||
-        normalized === "::1" ||
-        normalized.startsWith("fc") ||
-        normalized.startsWith("fd") ||
-        normalized.startsWith("fe8") ||
-        normalized.startsWith("fe9") ||
-        normalized.startsWith("fea") ||
-        normalized.startsWith("feb") ||
-        normalized.startsWith("::ffff:")
-    );
+    const cleanAddress = address.toLowerCase().replace(/^\[|\]$/g, "").split("%")[0];
+    if (cleanAddress.startsWith("::ffff:")) return false;
+    const family = net.isIPv6(cleanAddress) ? "ipv6" : "ipv4";
+    return !blocked.check(cleanAddress, family);
 }
 
 // Allow only public http/https URLs and block internal hosts and resolved addresses
@@ -100,7 +96,7 @@ export async function validateUrl(rawUrl) {
     if (parsed.username || parsed.password) {
         throw new Error("URL credentials are not allowed.");
     }
-    const host = parsed.hostname.toLowerCase();
+    const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, "");
     if (!host || host === "localhost" || host.endsWith(".local") || host.endsWith(".internal") || host.endsWith(".localhost")) {
         throw new Error(`Access to internal host "${host}" is blocked.`);
     }
