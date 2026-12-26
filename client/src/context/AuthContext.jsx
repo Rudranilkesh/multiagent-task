@@ -1,65 +1,71 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import toast from "react-hot-toast";
+import { useAuth as useClerkAuth, useUser } from "@clerk/react";
 import { api } from "../services/api.js";
+import { LoadingState } from "../components/ui/LoadingState.jsx";
 
 export const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-    const [user, setUser] = useState(null);
-    const [loading, setLoading] = useState(true);
+    const { isLoaded, isSignedIn, sessionId, getToken, signOut } = useClerkAuth();
+    const { user: profile } = useUser();
+    const [account, setAccount] = useState(null);
+    const [attempt, setAttempt] = useState(0);
+    const profileKey = profile?.updatedAt?.getTime();
+    const logout = () => signOut({ redirectUrl: "/login" });
 
     useEffect(() => {
+        if (!isLoaded || !isSignedIn) {
+            setAccount(null);
+            return;
+        }
+
         const controller = new AbortController();
-        const { signal } = controller;
-        const interceptor = api.interceptors.response.use(undefined, (err) => {
-            if (err.response?.status === 401) setUser(null);
-            return Promise.reject(err);
+        const interceptor = api.interceptors.request.use(async config => {
+            const url = new URL(api.getUri(config), window.location.origin);
+            const base = new URL(api.defaults.baseURL || "/", window.location.origin);
+            if (url.origin !== base.origin) throw new Error("Unexpected API origin");
+            const token = await getToken();
+            if (!token) throw new Error("Please sign in again.");
+            config.headers.set("Authorization", "Bearer " + token);
+            return config;
         });
 
-        async function restoreSession() {
-            try {
-                const data = await api.get("/api/auth/me", { signal, timeout: 10000 });
-                if (!signal.aborted) setUser(data.user);
-            } catch (err) {
-                if (!signal.aborted && err.response?.status !== 401) {
-                    toast.error("Could not check your session. Please try again.");
+        api.get("/api/auth/me", { signal: controller.signal, timeout: 15000 })
+            .then(({ user }) => {
+                if (!controller.signal.aborted) setAccount({ sessionId, user });
+            })
+            .catch(err => {
+                if (!controller.signal.aborted) {
+                    setAccount({ sessionId, error: err.response?.data?.error || "Could not connect to your account." });
                 }
-            } finally {
-                if (!signal.aborted) setLoading(false);
-            }
-        }
+            });
 
-        restoreSession();
         return () => {
             controller.abort();
-            api.interceptors.response.eject(interceptor);
+            api.interceptors.request.eject(interceptor);
         };
-    }, []);
+    }, [isLoaded, isSignedIn, sessionId, getToken, attempt, profileKey]);
 
-    async function login(email, password) {
-        const data = await api.post("/api/auth/login", { email, password });
-        setUser(data.user);
-        return data.user;
-    }
-
-    async function signup(name, email, password, verificationToken) {
-        const data = await api.post("/api/auth/register", { name, email, password, verificationToken });
-        // The first request sends an email. Only verification creates a session.
-        if (data.user) setUser(data.user);
-        return data;
-    }
-
-    async function logout() {
-        try {
-            await api.post("/api/auth/logout");
-            setUser(null);
-        } catch (err) {
-            if (err.response?.status !== 401) toast.error("Could not sign out. Please try again.");
-        }
-    }
+    const current = isSignedIn && account?.sessionId === sessionId ? account : null;
+    const loading = !isLoaded || (isSignedIn && !current);
+    if (loading) return (
+        <div className="min-h-screen grid place-items-center bg-zinc-950 text-zinc-100">
+            <LoadingState message="Checking session..." />
+        </div>
+    );
+    if (current?.error) return (
+        <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-zinc-950 text-zinc-100">
+            <p role="alert">{current.error}</p>
+            <button className="cursor-pointer text-blue-400" onClick={() => {
+                setAccount(null);
+                setAttempt(value => value + 1);
+            }}>Try again</button>
+            <button className="cursor-pointer" onClick={logout}>Sign out</button>
+        </div>
+    );
 
     return (
-        <AuthContext.Provider value={{ user, loading, login, signup, logout }}>
+        <AuthContext.Provider value={{ user: current?.user || null, loading, logout }}>
             {children}
         </AuthContext.Provider>
     );
