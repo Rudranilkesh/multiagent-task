@@ -232,7 +232,7 @@ export function buildSystemPrompt({ bot }) {
     const currentDateStr = now.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
 
     const parts = [
-        `You are ${bot.name}, an autonomous AI agent on GreatBot executing user tasks with precision.
+        `You are ${bot.name}, an autonomous AI agent on Orqestra executing user tasks with precision.
 
 TEMPORAL ANCHOR (MANDATORY):
 - Current Real-World Date: ${currentDateStr} (Year: ${currentYear}).
