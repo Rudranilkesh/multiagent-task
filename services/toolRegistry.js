@@ -61,7 +61,7 @@ async function executeHttpRequest(args, ctx) {
     const bodyStr = buildRequestBody(method, args.body, headers);
 
     const resolvedAddresses = await new Promise((resolve, reject) => {
-        lookup(targetUrl.hostname, { all: true }, (error, addresses) => {
+        lookup(targetUrl.hostname.replace(/^\[|\]$/g, ""), { all: true }, (error, addresses) => {
             if (error) reject(error);
             else resolve(addresses);
         });

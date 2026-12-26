@@ -7,6 +7,7 @@ import connectDB from './config/db.js';
 import authRouter from './routes/authRoutes.js';
 import fileRouter from './routes/fileRoutes.js';
 import taskRouter from './routes/taskRoute.js';
+import chatRouter from './routes/chatRoutes.js';
 
 const jwtSecret = process.env.JWT_SECRET;
 if (!jwtSecret?.trim()) {
@@ -25,6 +26,7 @@ app.use("/api/auth", authRouter);
 app.use("/api/bots", (await import('./routes/botRoutes.js')).default);
 app.use("/api/files", fileRouter);
 app.use("/api/tasks", taskRouter);
+app.use("/api/chat", chatRouter)
 
 app.use(errorHandler);
 connectDB();
