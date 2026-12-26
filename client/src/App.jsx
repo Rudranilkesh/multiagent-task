@@ -1,8 +1,8 @@
+import { LandingPage } from "./pages/LandingPage.jsx";
 import { Route, Routes, Navigate } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import { ProtectedRoute } from "./components/layout/ProtectedRoute.jsx";
 import { LoginPage } from "./pages/LoginPage.jsx";
-import { DashboardPage } from "./pages/DashboardPage.jsx";
 import { BotsPage } from "./pages/BotsPage.jsx";
 import { BotWizardPage } from "./pages/BotWizardPage.jsx";
 import { BotChatPage } from "./pages/BotChatPage.jsx";
@@ -15,9 +15,10 @@ export default function App() {
         <>
             <Toaster position="bottom-right" toastOptions={{ style: { fontSize: "13px", borderRadius: "10px", background: "#18181b", color: "#f4f4f5", border: "1px solid #27272a" } }} />
             <Routes>
-                <Route path="/login" element={<LoginPage mode="login" />} />
+                <Route path="/login/*" element={<LoginPage />} />
+                <Route path="/signup/*" element={<LoginPage mode="signup" />} />
+                <Route path="/" element={<LandingPage />} />
                 <Route element={<ProtectedRoute />}>
-                    <Route path="/" element={<DashboardPage />} />
                     <Route path="/bots" element={<BotsPage />} />
                     <Route path="/bots/new" element={<BotWizardPage />} />
                     <Route path="/bots/:botId/chat" element={<BotChatPage />} />
