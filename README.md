@@ -1,8 +1,11 @@
-# multiagent-task
+# Orqestra
 
-## Registration
+Many agents. One command.
 
-Configure `JWT_SECRET` and a mail relay using `AUTH_EMAIL_RELAY_URL` and `AUTH_EMAIL_RELAY_TOKEN`. The server sends a bearer-authenticated POST with JSON fields `email` and `verificationToken`. The relay must deliver the token only to that email address and return a 2xx status when it accepts the message. Use an HTTPS relay URL in production.
+## Clerk authentication
 
-1. POST `name`, `email`, and `password` to `/api/auth/register`. HTTP 202 prompts the caller to check their email.
-2. Repeat the POST with the `verificationToken` from the email within 15 minutes. Successful registration returns the user and session token and sets the auth cookie. A duplicate email returns HTTP 409 after verification.
+Run npm ci in this directory and in client. Set MONGO_URI, CLIENT_URL (normally http://localhost:5173), CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY in the server .env. Set VITE_CLERK_PUBLISHABLE_KEY from the same Clerk instance and VITE_API_BASE_URL in client/.env. Keep the secret on the server.
+
+Start Express with npm start and Vite with npm run dev in client. Use /login or /signup. Clerk manages verification, active sessions, profile changes and sign-out. The Axios client requests a current session token for API calls. GET /api/auth/me refreshes the local profile.
+
+Legacy JWT cookies no longer work. Existing users should register or sign in through Clerk with their original email. A verified primary email can claim an unlinked record once, preserving its MongoDB ID and related resources. Later lookups use the Clerk ID. Existing hashes are retained privately and never used to sign in. Sign out before changing accounts.

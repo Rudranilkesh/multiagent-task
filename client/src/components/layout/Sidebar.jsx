@@ -1,6 +1,7 @@
+import { UserButton } from "@clerk/react";
 import { NavLink } from "react-router-dom";
 import { LayoutDashboard, Bot, ListChecks, FolderOpen, PanelLeftClose, PanelLeftOpen, X, LogOut } from "lucide-react";
-import { DUMMY_USER } from "../../assets/assets.js";
+import { useAuth } from "../../context/AuthContext.jsx";
 
 const NAV_GROUPS = [
     {
@@ -18,15 +19,15 @@ const NAV_GROUPS = [
 ];
 
 export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) {
-    const { user, logout } = { user: DUMMY_USER, logout: () => {} };
+    const { user, logout } = useAuth();
 
     const sidebarContent = (isMobile = false) => (
-        <div className="flex flex-col h-full bg-zinc-900 border-r border-zinc-800 select-none">
+        <div className="orbit-sidebar flex flex-col h-full border-r border-zinc-800 select-none">
             {/* Brand */}
             <div className="flex items-center justify-between h-14 px-4 border-b border-zinc-800 shrink-0">
                 <NavLink to="/" onClick={() => isMobile && setMobileOpen(false)} className="flex items-center gap-2.5 overflow-hidden">
-                    <img src="/logo.svg" alt="Logo" className="size-5.5 shrink-0" />
-                    {(!collapsed || isMobile) && <span className="text-lg font-medium truncate text-white">GreatBot</span>}
+                    <img src="/logo.svg" alt="Orqestra" className="size-7 shrink-0" />
+                    {(!collapsed || isMobile) && <span className="text-xl font-semibold tracking-tight truncate text-white">Orqestra</span>}
                 </NavLink>
 
                 {isMobile ? (
@@ -75,7 +76,7 @@ export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) 
             {/* User Profile */}
             <div className="p-3 border-t border-zinc-800 shrink-0">
                 <div className={`flex items-center gap-2.5 p-2 ${collapsed && !isMobile ? "justify-center" : ""}`}>
-                    <div className="size-8 rounded-full bg-zinc-800 text-zinc-100 font-semibold text-xs flex items-center justify-center shrink-0 border border-zinc-700">{(user?.name || "U").slice(0, 2).toUpperCase()}</div>
+                    <UserButton />
                     {(!collapsed || isMobile) && (
                         <div className="flex-1 min-w-0">
                             <p className="text-xs font-semibold text-zinc-100 truncate">{user?.name || "User"}</p>

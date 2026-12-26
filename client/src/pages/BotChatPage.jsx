@@ -9,7 +9,7 @@ import { EmptyState } from "../components/ui/EmptyState.jsx";
 import { ConfirmDialog } from "../components/ui/Modal.jsx";
 import { Markdown } from "../components/ui/Markdown.jsx";
 import { BotAvatar, formatBytes } from "../utils/botIcons.jsx";
-import { DUMMY_BOTS, DUMMY_CHAT_SESSION } from "../assets/assets.js";
+import { api } from "../services/api.js";
 
 export function BotChatPage() {
     const { botId } = useParams();
@@ -24,7 +24,7 @@ export function BotChatPage() {
     useEffect(() => {
         async function load() {
             try {
-                const res = { bot: DUMMY_BOTS.find((b) => b._id === botId), session: DUMMY_CHAT_SESSION };
+                const res = await api.get(`/api/chat/${botId}`);
                 setBot(res.bot);
                 setMessages(res.session?.messages || []);
             } catch (err) {
@@ -53,12 +53,28 @@ export function BotChatPage() {
             timestamp: new Date().toISOString(),
         };
         setMessages((prev) => [...prev, optimisticUserMsg]);
+        setSending(true);
+        try {
+            const res = await api.post(`/api/chat/${botId}/message`, {message: text});
+            setMessages(res.session?.messages || []);
+        } catch (err) {
+            setMessages((prev) => prev.filter((m) => m._id !== optimisticUserMsg._id));
+            toast.error(err.response?.data?.error || "Failed to send message.");
+        } finally {
+            setSending(false);
+        }
     };
 
     const handleClear = async () => {
-        setMessages([]);
-        setShowClearConfirm(false);
-        toast.success("Chat history cleared");
+        try {
+            await api.delete(`/api/chat/${botId}`);
+            setMessages([]);
+            toast.success("Chat history cleared");
+        } catch (err) {
+            toast.error(err.response?.data?.error || "Failed to clear chat.");
+        } finally {
+            setShowClearConfirm(false);
+        }
     };
 
     if (loading) {
@@ -130,8 +146,8 @@ export function BotChatPage() {
                                                 const isImage = /^(png|jpe?g|webp|gif)$/i.test(file.format || file.name?.split(".").pop() || "");
                                                 return (
                                                     <div key={file.fileId} className="space-y-2">
-                                                        {isImage && <img src={file.previewUrl || "/character_9.png"} alt={file.name} className="max-h-64 rounded-xl border border-zinc-800 object-contain bg-zinc-950" />}
-                                                        <a href={file.previewUrl || "#"} download={file.name} className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-zinc-950/70 border border-zinc-800 hover:bg-zinc-800/70 text-xs transition">
+                                                        {isImage && <img src={api.fileDownloadUrl(file.fileId, true)} alt={file.name} className="max-h-64 rounded-xl border border-zinc-800 object-contain bg-zinc-950" />}
+                                                        <a href={api.fileDownloadUrl(file.fileId)} download={file.name} className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-zinc-950/70 border border-zinc-800 hover:bg-zinc-800/70 text-xs transition">
                                                             <span className="flex items-center gap-2 truncate font-medium text-zinc-200">
                                                                 <FileText className="size-3.5 text-zinc-400" />
                                                                 {file.name} ({formatBytes(file.size)})

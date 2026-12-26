@@ -1,6 +1,6 @@
 import { Router } from "express";
-import { listFiles } from "../controllers/fileController";
-
+import { requireAuth } from "../middleware/auth.js";
+import { listFiles, downloadFile, deleteFile } from "../controllers/fileController.js";
 
 const fileRouter = Router();
 

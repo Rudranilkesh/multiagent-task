@@ -12,7 +12,7 @@ import { Modal, ConfirmDialog } from "../components/ui/Modal.jsx";
 import { Input, Select, Textarea } from "../components/ui/Input.jsx";
 import { BotAvatar, formatDate, formatDuration } from "../utils/botIcons.jsx";
 import { useCallback } from "react";
-import { DUMMY_BOTS, DUMMY_TASKS } from "../assets/assets.js";
+import { api } from "../services/api.js";
 
 const FILTERS = [
     { key: "all", label: "All" },
@@ -42,8 +42,8 @@ export function TasksPage() {
 
     const loadTasks = useCallback(async (statusFilter) => {
         try {
-            const tasksRes = { tasks: DUMMY_TASKS };
-            setTasks(tasksRes.tasks || []);
+            const { tasks: liveTasks } = await api.get("/api/tasks", {params: {status: statusFilter}});
+            setTasks(liveTasks || []);
         } catch (err) {
             toast.error(err.message || "Failed to load tasks.");
         } finally {
@@ -56,9 +56,10 @@ export function TasksPage() {
     }, [filter, loadTasks]);
 
     useEffect(() => {
-        const active = DUMMY_BOTS || [];
-        setBots(active);
-        setBotId((curr) => curr || (active.length > 0 ? active[0]._id : ""));
+        api.get("/api/bots").then(({bots: liveBots}) => {
+            setBots(liveBots || []);
+            setBotId((curr) => curr || (liveBots?.[0]?._id || ""));
+        }).catch((err) => toast.error(err.response?.data?.error || "Failed to load bots."));
     }, []);
 
     useEffect(() => {
@@ -85,18 +86,54 @@ export function TasksPage() {
             toast.error("Please enter task instructions.");
             return;
         }
+        setCreating(true);
+        try {
+            await api.post("/api/tasks", {botId, title: title.trim() || undefined, description: description.trim()});
+            toast.success("Task started");
+            closeCreate();
+            await loadTasks(filter);
+        } catch (err) {
+            toast.error(err.response?.data?.error || "Failed to create task.");
+        } finally {
+            setCreating(false);
+        }
     };
 
     const handleCancel = async (e, task) => {
         e.stopPropagation();
+        try {
+            await api.post(`/api/tasks/${task._id}/cancel`);
+            toast.success("Task cancelled");
+            await loadTasks(filter);
+        } catch (err) {
+            toast.error(err.response?.data?.error || "Failed to cancel task.");
+        }
     };
 
     const handleRetry = async (e, task) => {
         e.stopPropagation();
+        try {
+            await api.post(`/api/tasks/${task._id}/retry`);
+            toast.success("Task restarted");
+            await loadTasks(filter);
+        } catch (err) {
+            toast.error(err.response?.data?.error || "Failed to retry task.");
+        }
     };
 
     const handleDelete = async () => {
         if (!deleteTarget) return;
+        setDeleting(true);
+        try {
+            await api.delete(`/api/tasks/${deleteTarget._id}`);
+            toast.success("Task deleted");
+            setDeleteTarget(null);
+            await loadTasks(filter);
+        } catch (err) {
+            toast.error(err.response?.data?.error || "Failed to delete task.");
+        } finally {
+            setDeleting(false);
+        }
     };
 
     const columns = [

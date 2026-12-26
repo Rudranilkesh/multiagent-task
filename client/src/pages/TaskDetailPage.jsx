@@ -9,7 +9,7 @@ import { StatusBadge } from "../components/ui/StatusBadge.jsx";
 import { LoadingState } from "../components/ui/LoadingState.jsx";
 import { Markdown } from "../components/ui/Markdown.jsx";
 import { BotAvatar, formatBytes, formatDate, formatDuration } from "../utils/botIcons.jsx";
-import { DUMMY_TASKS } from "../assets/assets.js";
+import { api } from "../services/api.js";
 
 export function TaskDetailPage() {
     const { id } = useParams();
@@ -20,8 +20,8 @@ export function TaskDetailPage() {
 
     const fetchTask = useCallback(async () => {
         try {
-            const res = { task: DUMMY_TASKS.find((task) => task._id === id) };
-            setTask(res.task);
+            const { task: liveTask } = await api.get(`/api/tasks/${id}`);
+            setTask(liveTask);
         } catch (err) {
             toast.error(err.message || "Task not found.");
             navigate("/tasks");
@@ -48,13 +48,29 @@ export function TaskDetailPage() {
     }, [task?.status, fetchTask]);
 
     const handleCancel = async () => {
-        toast.success("Task cancelled");
-        setActing(false);
+        setActing(true);
+        try {
+            await api.post(`/api/tasks/${id}/cancel`);
+            toast.success("Task cancelled");
+            await fetchTask();
+        } catch (err) {
+            toast.error(err.response?.data?.error || "Failed to cancel task.");
+        } finally {
+            setActing(false);
+        }
     };
 
     const handleRetry = async () => {
-        toast.success("Task restarted");
-        setActing(false);
+        setActing(true);
+        try {
+            await api.post(`/api/tasks/${id}/retry`);
+            toast.success("Task restarted");
+            await fetchTask();
+        } catch (err) {
+            toast.error(err.response?.data?.error || "Failed to retry task.");
+        } finally {
+            setActing(false);
+        }
     };
 
     if (loading || !task) {
@@ -167,14 +183,14 @@ export function TaskDetailPage() {
                                                             </p>
                                                         </div>
                                                     </div>
-                                                    <a href={file.previewUrl || "#"} download={file.name}>
+                                                    <a href={api.fileDownloadUrl(file.fileId)} download={file.name}>
                                                         <Button variant="outline" size="sm">
                                                             <Download className="size-3.5" />
                                                             Download
                                                         </Button>
                                                     </a>
                                                 </div>
-                                                {isImage && <img src={file.previewUrl || "/character_9.png"} alt={file.name} className="max-h-72 rounded-lg border border-zinc-800 object-contain bg-zinc-900" />}
+                                                {isImage && <img src={api.fileDownloadUrl(file.fileId, true)} alt={file.name} className="max-h-72 rounded-lg border border-zinc-800 object-contain bg-zinc-900" />}
                                             </div>
                                         );
                                     })}
