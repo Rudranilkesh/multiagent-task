@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+import { useAuth } from "../context/AuthContext.jsx";
+import { useState, useEffect, useCallback } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Bot, CheckCircle2, Loader2, XCircle, Plus, Play, ArrowRight, MessageSquare, Sparkles, Activity } from "lucide-react";
 import toast from "react-hot-toast";
@@ -13,6 +14,7 @@ import { BotAvatar, formatDate } from "../utils/botIcons.jsx";
 import { api } from "../services/api.js";
 
 export function DashboardPage() {
+    const { user } = useAuth();
     const navigate = useNavigate();
     const [data, setData] = useState(null);
     const [bots, setBots] = useState([]);
@@ -24,26 +26,31 @@ export function DashboardPage() {
     const [quickPrompt, setQuickPrompt] = useState("");
     const [submitting, setSubmitting] = useState(false);
 
-    const loadDashboard = async () => {
+    const loadDashboard = useCallback(async () => {
         try {
             const dashRes = await api.get("/api/tasks/dashboard");
             setData(dashRes);
             const activeBots = dashRes.activeBots || [];
             setBots(activeBots);
-            if (!selectedBotId && activeBots.length > 0) {
-                setSelectedBotId(activeBots[0]._id);
-            }
+            setSelectedBotId(current => activeBots.some(bot => bot._id === current)
+                ? current : activeBots[0]?._id || "");
             setError("");
         } catch (err) {
-            setError(err.message || "Failed to load dashboard.");
+            setError(err.response?.data?.error || "Failed to load dashboard.");
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
 
     useEffect(() => {
         loadDashboard();
-    }, []);
+    }, [loadDashboard]);
+
+    useEffect(() => {
+        if (!data?.stats.tasksRunning || error) return;
+        const timer = setTimeout(loadDashboard, 4000);
+        return () => clearTimeout(timer);
+    }, [data, error, loadDashboard]);
 
     const handleQuickTask = async (e) => {
         e.preventDefault();
@@ -76,13 +83,13 @@ export function DashboardPage() {
         );
     }
 
-    const stats = data?.stats || {
-        totalBots: 0,
-        tasksCompleted: 0,
-        tasksRunning: 0,
-        failedTasks: 0,
-        totalTasks: 0,
-    };
+    if (error) return (
+        <AppLayout title="Dashboard">
+            <EmptyState title={error} action={<Button onClick={loadDashboard}>Try again</Button>} />
+        </AppLayout>
+    );
+
+    const { stats } = data;
 
     const overviewCards = [
         {
@@ -114,7 +121,7 @@ export function DashboardPage() {
     return (
         <AppLayout
             title="Dashboard"
-            subtitle="Workspace overview"
+            subtitle={`Welcome, ${user.name}`}
             actions={
                 <div className="flex items-center gap-2">
                     <Link to="/bots/new">
@@ -132,8 +139,6 @@ export function DashboardPage() {
                 </div>
             }
         >
-            {error && <div className="mb-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-400">{error}</div>}
-
             <section className="dashboard-sky crossing">
                 <div>
                     <img src="/logo.svg" alt="" width="36" />
@@ -225,7 +230,7 @@ export function DashboardPage() {
                                             <div className="min-w-0">
                                                 <p className="text-[13px] capitalize text-zinc-100 truncate">{task.title}</p>
                                                 <p className="text-xs text-zinc-400 mt-0.5">
-                                                    {task.botId?.name || "Bot"} · {formatDate(task.createdAt)}
+                                                    {task.botId?.name || "Deleted bot"} · {formatDate(task.createdAt)}
                                                 </p>
                                             </div>
                                             <StatusBadge status={task.status} />

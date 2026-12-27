@@ -8,12 +8,12 @@ import { startTaskExecution } from "../services/agentEngine.js";
 export async function getDashboardStats(req, res){
     const userId = req.user._id;
 
-    const [totalBots, statusCounts,     recentBots, activeBots, recentTasks] = await Promise.all([
+    const [totalBots, statusCounts, recentBots, activeBots, recentTasks] = await Promise.all([
         Bot.countDocuments({userId}),
         Task.aggregate([{$match: { userId }}, {$group: {_id: "$status", count: {$sum: 1}}}]),
         Bot.find({userId}).sort({createdAt: -1}).limit(4).lean(),
-        Bot.find({userId}).select("_id name avatar model").lean(),
-        Task.find({userId}).sort({createdAt: -1}).limit(6).select("title status executionLogs browserActivity").populate("botId", "name avatar model").lean()
+        Bot.find({userId}).select("_id name avatar").lean(),
+        Task.find({userId}).sort({createdAt: -1}).limit(6).select("title status createdAt botId").populate("botId", "name avatar").lean()
     ])
 
     const counts = Object.fromEntries(statusCounts.map(r => [r._id, r.count]));
@@ -21,7 +21,7 @@ export async function getDashboardStats(req, res){
         stats: {
             totalBots,
             tasksCompleted: counts.completed || 0,
-            tasksRunning: counts.running || 0,
+            tasksRunning: ACTIVE_TASK_STATUSES.reduce((sum, status) => sum + (counts[status] || 0), 0),
             failedTasks: counts.failed || 0,
             totalTasks: Object.values(counts).reduce((a, b) => a + b, 0),
         },
@@ -39,13 +39,13 @@ export async function listTasks(req, res){
         filter.status = status === "running" ? { $in: ACTIVE_TASK_STATUSES } : status;
     }
 
-    const tasks = await Task.find(filter).sort({createdAt: -1}).limit(100).select("executionLogs browserActivity").populate("botId", "name avatar model").lean();
+    const tasks = await Task.find(filter).sort({createdAt: -1}).limit(100).select("title description botId status createdAt durationMs").populate("botId", "name avatar").lean();
     res.json({tasks})
 }
 
 // get full details and logs for a single task
 export async function getTask(req, res){
-    const task = await Task.findOne({_id: req.params.id, userId: req.user._id}).populate("botId", "name avatar model").lean();
+    const task = await Task.findOne({_id: req.params.id, userId: req.user._id}).populate("botId", "name avatar").lean();
     if(!task) return res.status(404).json({error: "Task not found."});
     res.json({task})
 }
@@ -73,7 +73,7 @@ export async function createTask(req, res){
     })
 
     setImmediate(() => startTaskExecution(task._id, req.user._id).catch(() => {}));
-    const populated = await Task.findById(task._id).populate("botId", "name avatar model").lean();
+    const populated = await Task.findById(task._id).populate("botId", "name avatar").lean();
     res.status(201).json({task: populated});
 }
 
@@ -113,6 +113,8 @@ export async function retryTask(req, res){
         durationMs: 0,
     });
 
+    // Older runs wrote an empty start entry that fails validation on save.
+    oldTask.executionLogs = oldTask.executionLogs.filter(log => log.type || log.message);
     oldTask.executionLogs.push({
         timestamp: new Date(),
         type: "created",

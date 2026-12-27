@@ -1,3 +1,4 @@
+import { downloadFile, PrivateImage } from "../components/ui/PrivateFile.jsx";
 import { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { ArrowLeft, Ban, RotateCcw, Download, CheckCircle2, XCircle, Loader2, Wrench, Globe, FileText, Clock } from "lucide-react";
@@ -183,14 +184,12 @@ export function TaskDetailPage() {
                                                             </p>
                                                         </div>
                                                     </div>
-                                                    <a href={api.fileDownloadUrl(file.fileId)} download={file.name}>
-                                                        <Button variant="outline" size="sm">
-                                                            <Download className="size-3.5" />
-                                                            Download
-                                                        </Button>
-                                                    </a>
+                                                    <Button variant="outline" size="sm" onClick={() => downloadFile(file.fileId, file.name)}>
+                                                        <Download className="size-3.5" />
+                                                        Download
+                                                    </Button>
                                                 </div>
-                                                {isImage && <img src={api.fileDownloadUrl(file.fileId, true)} alt={file.name} className="max-h-72 rounded-lg border border-zinc-800 object-contain bg-zinc-900" />}
+                                                {isImage && <PrivateImage fileId={file.fileId} alt={file.name} className="max-h-72 rounded-lg border border-zinc-800 object-contain bg-zinc-900" />}
                                             </div>
                                         );
                                     })}

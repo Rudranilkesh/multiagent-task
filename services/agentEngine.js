@@ -218,7 +218,7 @@ export async function startTaskExecution(taskId, userId){
 
             Object.assign(task, { status: "running", startedAt: new Date(), error: "" })
             await task.save();
-            await appendTaskLog(task, {});
+            await appendTaskLog(task, {type: "started", message: "Task execution started"});
 
             const systemPrompt = buildSystemPrompt({ bot });
             const result = await runUnifiedAgentLoop(

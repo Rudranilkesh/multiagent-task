@@ -15,6 +15,7 @@ import toast from "react-hot-toast";
 export function BotsPage() {
     const navigate = useNavigate();
     const [bots, setBots] = useState([]);
+    const [loadError, setLoadError] = useState("");
     const [loading, setLoading] = useState(true);
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
@@ -23,9 +24,10 @@ export function BotsPage() {
     const loadData = async () => {
         try {
             const { bots: liveBots } = await api.get("/api/bots");
-            setBots(liveBots || []);
+            setBots(liveBots);
+            setLoadError("");
         } catch (err) {
-            toast.error(err.message || "Failed to load bots.");
+            setLoadError(err.response?.data?.error || "Failed to load bots.");
         } finally {
             setLoading(false);
         }
@@ -53,8 +55,8 @@ export function BotsPage() {
     const capabilityLabels = (tools = {}) => {
         const list = [];
         if (tools.webSearch) list.push("Web Search");
-        if (tools.browserAutomation) list.push("Browser");
-        if (tools.apiRequests) list.push("API");
+        if (tools.browser) list.push("Browser");
+        if (tools.apiRequest) list.push("API");
         if (tools.reportGeneration) list.push("Reports");
         if (tools.imageGeneration) list.push("Image Gen");
         return list;
@@ -75,6 +77,8 @@ export function BotsPage() {
         >
             {loading ? (
                 <LoadingState message="Loading your bots..." />
+            ) : loadError ? (
+                <EmptyState title={loadError} action={<Button onClick={() => loadData()}>Try again</Button>} />
             ) : (
                 <div className="space-y-8">
                     {bots.length === 0 ? (

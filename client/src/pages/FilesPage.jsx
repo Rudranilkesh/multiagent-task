@@ -1,4 +1,6 @@
-import { useState, useEffect, useCallback } from "react";
+import { useCollection } from "../services/useCollection.js";
+import { downloadFile } from "../components/ui/PrivateFile.jsx";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { FolderOpen, Download, Trash2, FileText } from "lucide-react";
 import toast from "react-hot-toast";
@@ -14,26 +16,10 @@ import { api } from "../services/api.js";
 const FORMAT_FILTERS = ["all", "ts", "csv", "json", "txt", "png"];
 
 export function FilesPage() {
-    const [files, setFiles] = useState([]);
     const [formatFilter, setFormatFilter] = useState("all");
-    const [loading, setLoading] = useState(true);
+    const { items: files, loading, loadError, reload } = useCollection("files", "format", formatFilter);
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
-
-    const loadFiles = useCallback(async (fmt) => {
-        try {
-            const { files: liveFiles } = await api.get("/api/files", {params: {format: fmt}});
-            setFiles(liveFiles || []);
-        } catch (err) {
-            toast.error(err.message || "Failed to load files.");
-        } finally {
-            setLoading(false);
-        }
-    }, []);
-
-    useEffect(() => {
-        loadFiles(formatFilter);
-    }, [formatFilter, loadFiles]);
 
     const handleDelete = async () => {
         if (!deleteTarget) return;
@@ -42,7 +28,7 @@ export function FilesPage() {
             await api.delete(`/api/files/${deleteTarget._id}`);
             toast.success("File deleted");
             setDeleteTarget(null);
-            await loadFiles(formatFilter);
+            reload();
         } catch (err) {
             toast.error(err.response?.data?.error || "Failed to delete file.");
         } finally {
@@ -73,14 +59,14 @@ export function FilesPage() {
         },
         {
             key: "taskId",
-            header: "Related Task",
+            header: "Source",
             render: (row) =>
                 row.taskId ? (
                     <Link to={`/tasks/${row.taskId._id}`} className="text-xs text-zinc-300 hover:text-zinc-100 hover:underline">
                         {row.taskId.title}
                     </Link>
                 ) : (
-                    <span className="text-xs text-zinc-500">Chat / Upload</span>
+                    row.botId ? <Link className="text-xs text-blue-200" to={`/bots/${row.botId._id}/chat`}>{row.botId.name} chat</Link> : <span className="text-xs text-zinc-400">Unavailable</span>
                 ),
         },
         {
@@ -94,12 +80,10 @@ export function FilesPage() {
             className: "text-right",
             render: (row) => (
                 <div className="flex items-center justify-end gap-1.5">
-                    <a href={api.fileDownloadUrl(row._id)} download={row.originalName}>
-                        <Button variant="outline" size="sm">
-                            <Download className="size-3.5" />
-                            Download
-                        </Button>
-                    </a>
+                    <Button variant="outline" size="sm" onClick={() => downloadFile(row._id, row.originalName)}>
+                        <Download className="size-3.5" />
+                        Download
+                    </Button>
                     <button onClick={() => setDeleteTarget(row)} className="p-1.5 text-zinc-400 hover:text-rose-400 rounded-full hover:bg-rose-500/10 transition cursor-pointer" title="Delete file">
                         <Trash2 className="size-3.5" />
                     </button>
@@ -124,6 +108,8 @@ export function FilesPage() {
 
             {loading ? (
                 <LoadingState message="Loading files..." />
+            ) : loadError ? (
+                <EmptyState title={loadError} action={<Button onClick={reload}>Try again</Button>} />
             ) : files.length === 0 ? (
                 <EmptyState icon={FolderOpen} title="No files or reports yet" description="Ask any bot to generate a code file (.ts, .js, etc.) or report (CSV, TXT, JSON) during a task or chat." />
             ) : (

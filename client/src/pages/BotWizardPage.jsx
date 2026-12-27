@@ -17,8 +17,8 @@ const DEFAULT_FORM = {
     instructions: "",
     enabledTools: {
         webSearch: true,
-        browserAutomation: false,
-        apiRequests: false,
+        browser: false,
+        apiRequest: false,
         reportGeneration: true,
         imageGeneration: false,
     },
@@ -32,12 +32,12 @@ const CAPABILITY_ITEMS = [
         desc: "Search the web for articles, facts, and source URLs.",
     },
     {
-        key: "browserAutomation",
+        key: "browser",
         label: "Browser Automation",
         desc: "Open websites and extract readable text content.",
     },
     {
-        key: "apiRequests",
+        key: "apiRequest",
         label: "API Requests",
         desc: "Execute approved HTTP GET/POST/PUT/PATCH/DELETE requests.",
     },

@@ -1,3 +1,4 @@
+import { useCollection } from "../services/useCollection.js";
 import { useState, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Plus, ListChecks, Play, RotateCcw, Ban, Trash2, ExternalLink } from "lucide-react";
@@ -11,7 +12,6 @@ import { Table } from "../components/ui/Table.jsx";
 import { Modal, ConfirmDialog } from "../components/ui/Modal.jsx";
 import { Input, Select, Textarea } from "../components/ui/Input.jsx";
 import { BotAvatar, formatDate, formatDuration } from "../utils/botIcons.jsx";
-import { useCallback } from "react";
 import { api } from "../services/api.js";
 
 const FILTERS = [
@@ -24,10 +24,9 @@ const FILTERS = [
 export function TasksPage() {
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
-    const [tasks, setTasks] = useState([]);
     const [bots, setBots] = useState([]);
     const [filter, setFilter] = useState("all");
-    const [loading, setLoading] = useState(true);
+    const { items: tasks, loading, loadError, reload } = useCollection("tasks", "status", filter);
 
     // Create modal
     const [showCreate, setShowCreate] = useState(searchParams.get("new") === "1");
@@ -39,21 +38,6 @@ export function TasksPage() {
     // Delete confirm
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
-
-    const loadTasks = useCallback(async (statusFilter) => {
-        try {
-            const { tasks: liveTasks } = await api.get("/api/tasks", {params: {status: statusFilter}});
-            setTasks(liveTasks || []);
-        } catch (err) {
-            toast.error(err.message || "Failed to load tasks.");
-        } finally {
-            setLoading(false);
-        }
-    }, []);
-
-    useEffect(() => {
-        loadTasks(filter);
-    }, [filter, loadTasks]);
 
     useEffect(() => {
         api.get("/api/bots").then(({bots: liveBots}) => {
@@ -91,7 +75,7 @@ export function TasksPage() {
             await api.post("/api/tasks", {botId, title: title.trim() || undefined, description: description.trim()});
             toast.success("Task started");
             closeCreate();
-            await loadTasks(filter);
+            reload();
         } catch (err) {
             toast.error(err.response?.data?.error || "Failed to create task.");
         } finally {
@@ -104,7 +88,7 @@ export function TasksPage() {
         try {
             await api.post(`/api/tasks/${task._id}/cancel`);
             toast.success("Task cancelled");
-            await loadTasks(filter);
+            reload();
         } catch (err) {
             toast.error(err.response?.data?.error || "Failed to cancel task.");
         }
@@ -115,7 +99,7 @@ export function TasksPage() {
         try {
             await api.post(`/api/tasks/${task._id}/retry`);
             toast.success("Task restarted");
-            await loadTasks(filter);
+            reload();
         } catch (err) {
             toast.error(err.response?.data?.error || "Failed to retry task.");
         }
@@ -128,7 +112,7 @@ export function TasksPage() {
             await api.delete(`/api/tasks/${deleteTarget._id}`);
             toast.success("Task deleted");
             setDeleteTarget(null);
-            await loadTasks(filter);
+            reload();
         } catch (err) {
             toast.error(err.response?.data?.error || "Failed to delete task.");
         } finally {
@@ -232,6 +216,8 @@ export function TasksPage() {
 
             {loading ? (
                 <LoadingState message="Loading tasks..." />
+            ) : loadError ? (
+                <EmptyState title={loadError} action={<Button onClick={reload}>Try again</Button>} />
             ) : tasks.length === 0 ? (
                 <EmptyState
                     icon={ListChecks}

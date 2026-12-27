@@ -9,5 +9,6 @@ export const api = axios.create({
 
 api.interceptors.response.use((res) => res.data);
 
-api.fileDownloadUrl = (fileId, inline = false) =>
-    `${API_BASE}/api/files/${encodeURIComponent(fileId)}/download${inline ? "?inline=1" : ""}`;
+export function fetchPrivateFile(fileId, signal) {
+    return api.get(`/api/files/${encodeURIComponent(fileId)}/download`, { responseType: "blob", signal });
+}
