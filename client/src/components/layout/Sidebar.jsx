@@ -80,7 +80,7 @@ export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) 
                     {(!collapsed || isMobile) && (
                         <div className="flex-1 min-w-0">
                             <p className="text-xs font-semibold text-zinc-100 truncate">{user?.name || "User"}</p>
-                            <p className="text-[11px] text-zinc-400 truncate">{user?.email}</p>
+                            <p className="text-[11px] text-zinc-400 truncate">{user?.role === "viewer" ? "Read only" : user?.email}</p>
                         </div>
                     )}
                     {(!collapsed || isMobile) && (
