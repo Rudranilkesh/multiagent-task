@@ -1,10 +1,14 @@
+import { paginate } from "../middleware/requests.js";
+import { invalidateBots } from "../services/botCache.js";
 import { FileRecord } from "../models/FileRecord.model.js";
 import Bot from '../models/Bot.model.js'
 import { ChatSession } from '../models/ChatSession.js'
 // List all bots belonging to the current user
 
 export async function listBots(req, res){
-    res.json({bots: await Bot.find({userId: req.user._id}).sort({createdAt: -1}).lean()})
+    const { items, pagination } = await paginate(req, Bot, {userId: req.user._id},
+        ["name", "description"], "name avatar description instructions enabledTools createdAt");
+    res.json({ bots: items, pagination });
 }
 
 //get a single bot by id for the current user
@@ -17,6 +21,7 @@ export async function getBot(req, res){
 //create a new bot with the given settings
 export async function createBot(req, res){
     const bot = await Bot.create({...req.body, userId: req.user._id});
+    await invalidateBots(req.user._id);
     res.status(201).json({bot});
 }
 
@@ -32,5 +37,6 @@ export async function deleteBot(req, res){
         return true;
     });
     if(!deleted) return res.status(404).json({error: "Bot not found"});
+    await invalidateBots(userId);
     res.json({message: "Bot deleted"});
 }
