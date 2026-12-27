@@ -11,11 +11,11 @@ const examples = [
 ];
 
 export function Brand() {
-    return <Link className="orbit-brand" to="/"><img src="/logo.svg" alt="" />Orqestra</Link>;
+    return <Link className="orbit-brand" to="/"><img src="/logo.svg" alt="" />Agentra</Link>;
 }
 
 export function Tagline() {
-    return <h1>Many agents.<br />One command.</h1>;
+    return <h1>One workspace.<br />Many agents.</h1>;
 }
 
 export function LandingPage() {

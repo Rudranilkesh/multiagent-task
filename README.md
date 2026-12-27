@@ -1,6 +1,6 @@
-# Orqestra
+# Agentra
 
-Many agents. One command.
+One workspace. Many agents.
 
 ## Clerk authentication
 

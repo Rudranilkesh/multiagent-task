@@ -26,8 +26,8 @@ export function Sidebar({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) 
             {/* Brand */}
             <div className="flex items-center justify-between h-14 px-4 border-b border-zinc-800 shrink-0">
                 <NavLink to="/" onClick={() => isMobile && setMobileOpen(false)} className="flex items-center gap-2.5 overflow-hidden">
-                    <img src="/logo.svg" alt="Orqestra" className="size-7 shrink-0" />
-                    {(!collapsed || isMobile) && <span className="text-xl font-semibold tracking-tight truncate text-white">Orqestra</span>}
+                    <img src="/logo.svg" alt="Agentra" className="size-7 shrink-0" />
+                    {(!collapsed || isMobile) && <span className="text-xl font-semibold tracking-tight truncate text-white">Agentra</span>}
                 </NavLink>
 
                 {isMobile ? (

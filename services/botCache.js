@@ -24,7 +24,7 @@ export function startCache() {
     redis.connect().catch(() => {});
 }
 
-const key = userId => `orqestra:${Bot.db.name}:bots:${userId}`;
+const key = userId => `agentra:${Bot.db.name}:bots:${userId}`;
 
 export async function invalidateBots(userId) {
     if (redis?.isReady) await redis.del(key(userId)).catch(() => {});

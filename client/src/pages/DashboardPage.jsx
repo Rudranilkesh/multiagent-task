@@ -142,7 +142,7 @@ export function DashboardPage() {
             <section className="dashboard-sky crossing">
                 <div>
                     <img src="/logo.svg" alt="" width="36" />
-                    <h2>Many agents. One command.</h2>
+                    <h2>One workspace. Many agents.</h2>
                 </div>
                 <Link to="/bots" className="orbit-link">My bots <ArrowRight size={16} /></Link>
             </section>
