@@ -14,7 +14,7 @@ import { BotAvatar, formatBytes, formatDate } from "../utils/botIcons.jsx";
 import { api } from "../services/api.js";
 
 export function BotChatPage() {
-    const { user } = useAuth();
+    const { user, canWrite } = useAuth();
     const { botId } = useParams();
     const [bot, setBot] = useState(null);
     const [messages, setMessages] = useState([]);
@@ -66,6 +66,7 @@ export function BotChatPage() {
             const res = await api.post(`/api/chat/${botId}/message`, {message: text});
             setMessages(res.session?.messages || []);
         } catch (err) {
+            setInput(current => current || text);
             setMessages((prev) => prev.filter((m) => m._id !== optimisticUserMsg._id));
             toast.error(err.response?.data?.error || "Failed to send message.");
         } finally {
@@ -107,7 +108,7 @@ export function BotChatPage() {
                             Bots
                         </Button>
                     </Link>
-                    {messages.length > 0 && (
+                    {canWrite && messages.length > 0 && (
                         <Button variant="outline" size="sm" onClick={() => setShowClearConfirm(true)}>
                             <Trash2 className="size-3.5" />
                             Clear
@@ -185,20 +186,20 @@ export function BotChatPage() {
                 </div>
 
                 {/* Composer */}
-                <form onSubmit={handleSend} className="p-3 border-t border-zinc-800 bg-zinc-900/60 flex items-center gap-2">
+                {canWrite && <form onSubmit={handleSend} className="p-3 border-t border-zinc-800 bg-zinc-900/60 flex items-center gap-2">
                     <input
                         type="text"
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
                         placeholder={`Message ${bot?.name || "bot"}...`}
                         disabled={sending}
-                        className="flex-1 h-10 px-3.5 text-sm bg-zinc-950 border border-zinc-800 text-zinc-100 placeholder:text-zinc-500 rounded-xl focus:outline-none focus:border-zinc-600"
+                        className="min-w-0 flex-1 h-10 px-3.5 text-sm bg-zinc-950 border border-zinc-800 text-zinc-100 placeholder:text-zinc-500 rounded-xl focus:outline-none focus:border-zinc-600"
                     />
                     <Button type="submit" disabled={!input.trim() || sending}>
                         <Send className="size-4" />
                         Send
                     </Button>
-                </form>
+                </form>}
             </div>
 
             <ConfirmDialog open={showClearConfirm} onClose={() => setShowClearConfirm(false)} onConfirm={handleClear} title="Clear Chat History" description="Remove all messages from this chat session?" confirmLabel="Clear Chat" />
