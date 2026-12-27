@@ -1,3 +1,4 @@
+import { paginate } from "../middleware/requests.js";
 import { FileRecord } from "../models/FileRecord.model.js";
 import { deletePrivateFile, readPrivateFile } from "../services/storageService.js";
 import { buildContentDisposition } from "../data/assets.js";
@@ -5,12 +6,10 @@ import { buildContentDisposition } from "../data/assets.js";
 //list all files and reports for the current user
 export async function listFiles(req, res){
     const filter = {userId: req.user._id};
-    if(req.query?.format && req.query.format !== "all"){
-        filter.format = String(req.query.format).toLowerCase();
-    }
-
-    const files = await FileRecord.find(filter).select("-data").sort({createdAt: -1}).limit(200).populate("taskId", "title").populate("botId", "name").lean();
-    res.json({files});
+    if (req.list.format !== "all") filter.format = req.list.format.toLowerCase();
+    const { items, pagination } = await paginate(req, FileRecord, filter, ["originalName"],
+        "-data", [["taskId", "title"], ["botId", "name"]]);
+    res.json({ files: items, pagination });
 }
 
 //download or preview a saved file by ID
