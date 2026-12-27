@@ -1,8 +1,8 @@
 export function Table({ columns, data, keyField = "_id", onRowClick }) {
     return (
         <div className="bg-zinc-900 border border-zinc-800/90 rounded-2xl overflow-hidden">
-            <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
+            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable results">
+                <table className="min-w-[660px] w-full text-left border-collapse">
                     <thead>
                         <tr className="border-b border-zinc-800 bg-zinc-950/60">
                             {columns.map((col) => (
@@ -16,7 +16,7 @@ export function Table({ columns, data, keyField = "_id", onRowClick }) {
                         {data.map((row) => (
                             <tr key={row[keyField]} onClick={() => onRowClick?.(row)} className={`transition-colors ${onRowClick ? "hover:bg-zinc-800/50 cursor-pointer" : ""}`}>
                                 {columns.map((col) => (
-                                    <td key={col.key} className={`px-4 py-3 text-sm text-zinc-300 ${col.cellClassName || ""}`}>
+                                    <td key={col.key} className={`max-w-72 break-words px-4 py-3 text-sm text-zinc-300 ${col.cellClassName || ""}`}>
                                         {col.render ? col.render(row) : row[col.key]}
                                     </td>
                                 ))}

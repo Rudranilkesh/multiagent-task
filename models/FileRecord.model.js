@@ -41,4 +41,6 @@ const FileRecordSchema = new mongoose.Schema({
   },
 }, {timestamps: true});
 
+FileRecordSchema.index({userId: 1, createdAt: -1, _id: -1});
+
 export const FileRecord = mongoose.model('FileRecord', FileRecordSchema);

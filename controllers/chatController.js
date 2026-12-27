@@ -22,7 +22,7 @@ async function openChat(req){
     let session = await ChatSession.findOne(filter).sort({updatedAt: -1, _id: -1});
     // A clear may have replaced the session between the two reads.
     if (session && !await Bot.exists({...owner, chatEpoch})) throw staleTurn();
-    if (!session){
+    if (!session && req.method === "POST"){
         // Serialize first creation on the bot. Never retry into a newer clear epoch.
         session = await Bot.db.transaction(async tx => {
             const lock = await Bot.updateOne({...owner, chatEpoch}, {$inc: {__v: 1}},

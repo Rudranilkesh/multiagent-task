@@ -127,6 +127,7 @@ export async function executeGenerateReport(filename, format, content, ctx){
     const { rawFormat, textContent } = formatReportContent(filename, format, content);
     
     const buffer = Buffer.from(textContent, "utf8");
+    ctx.signal?.throwIfAborted();
     const fileRecord = await savePrivateFile({
         pendingFiles: ctx.pendingFiles,
         userId: ctx.user._id,
@@ -160,6 +161,7 @@ export async function executeGenerateImage(prompt, filename, aspectRatio, ctx){
 
     const mimeType = image.mediaType || 'image/png';
     const ext = mimeType.split("/")[1]?.replace("jpeg", "jpg") || "png";
+    ctx.signal?.throwIfAborted();
     const fileRecord = await savePrivateFile({
         pendingFiles: ctx.pendingFiles,
         userId: ctx.user._id,
@@ -196,7 +198,7 @@ export function buildBotTools(ctx){
                 maxResults: z.number().int().min(1).max(10).default(5).describe("Number of results to return (1-10)."),
             }),
             execute: async ({query, maxResults}) =>{
-                return performBrowserbaseSearch({query, maxResults, signal: ctx.signal})
+                return performBrowserbaseSearch({query, maxResults, signal: ctx.signal, mode: ctx.quickFact ? "fast" : "advanced"})
             }
         })
     }

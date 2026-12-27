@@ -1,5 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" color="#d7ecf4"><g fill="none" stroke="currentColor" stroke-width="4.6" transform="rotate(-36 32 32)">
-  <ellipse cx="32" cy="32" rx="28" ry="23"/>
-  <ellipse cx="32" cy="32" rx="28" ry="12"/>
-  <path d="M5 32h54"/>
-</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Agentra</title>
+  <path d="M10 53 32 10l22 43M20 35h24" fill="none" stroke="#d7ecf4" stroke-width="8" stroke-linejoin="round"/>
+  <g fill="#fff">
+    <circle cx="32" cy="10" r="8"/>
+    <circle cx="10" cy="53" r="8"/>
+    <circle cx="54" cy="53" r="8"/>
+  </g>
+</svg>

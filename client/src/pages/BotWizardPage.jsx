@@ -1,3 +1,4 @@
+import { useAuth } from "../context/AuthContext.jsx";
 import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
@@ -13,12 +14,12 @@ import { api } from "../services/api.js";
 const DEFAULT_FORM = {
     name: "",
     description: "",
-    avatar: "/character_1.png",
+    avatar: "/character_1.webp",
     instructions: "",
     enabledTools: {
         webSearch: true,
-        browserAutomation: false,
-        apiRequests: false,
+        browser: false,
+        apiRequest: false,
         reportGeneration: true,
         imageGeneration: false,
     },
@@ -32,12 +33,12 @@ const CAPABILITY_ITEMS = [
         desc: "Search the web for articles, facts, and source URLs.",
     },
     {
-        key: "browserAutomation",
+        key: "browser",
         label: "Browser Automation",
         desc: "Open websites and extract readable text content.",
     },
     {
-        key: "apiRequests",
+        key: "apiRequest",
         label: "API Requests",
         desc: "Execute approved HTTP GET/POST/PUT/PATCH/DELETE requests.",
     },
@@ -54,6 +55,7 @@ const CAPABILITY_ITEMS = [
 ];
 
 export function BotWizardPage() {
+    const { canWrite } = useAuth();
     const [searchParams] = useSearchParams();
     const templateParam = searchParams.get("template");
     const navigate = useNavigate();
@@ -83,6 +85,8 @@ export function BotWizardPage() {
         });
         toast.success(`Loaded "${tpl.name}" template`);
     };
+
+    if (!canWrite) return <AppLayout title="Read-only account">Bot creation requires member access.</AppLayout>;
 
     const handleNext = () => {
         if (step === 1 && !form.name.trim()) {
@@ -182,7 +186,7 @@ export function BotWizardPage() {
                                             title={label}
                                             className={`size-16 rounded-full border p-1.5 flex items-center justify-center transition-all cursor-pointer ${form.avatar === iconId ? "bg-blue-500/15 border-blue-500/50" : "bg-zinc-950/60 border-zinc-800 hover:border-zinc-700 hover:bg-zinc-800"}`}
                                         >
-                                            <img src={image} alt={label} className="size-full object-cover" />
+                                            <img width="64" height="64" loading="lazy" decoding="async" src={image} alt={label} className="size-full object-cover" />
                                         </button>
                                     ))}
                                 </div>

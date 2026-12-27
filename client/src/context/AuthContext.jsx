@@ -65,7 +65,7 @@ export function AuthProvider({ children }) {
     );
 
     return (
-        <AuthContext.Provider value={{ user: current?.user || null, loading, logout }}>
+        <AuthContext.Provider key={sessionId} value={{ user: current?.user || null, canWrite: current?.user?.role === "member", loading, logout }}>
             {children}
         </AuthContext.Provider>
     );

@@ -2,8 +2,8 @@ import { Menu } from "lucide-react";
 
 export function Header({ title, subtitle, actions, onOpenMobileMenu }) {
     return (
-        <header className="sticky top-0 z-20 h-16 bg-zinc-900/90 backdrop-blur-xs border-b border-zinc-800 px-4 sm:px-6 flex items-center justify-between gap-4 select-none">
-            <div className="flex items-center gap-3 min-w-0">
+        <header className="sticky top-0 z-20 min-h-16 flex-wrap py-2 sm:flex-nowrap bg-zinc-900/90 backdrop-blur-xs border-b border-zinc-800 px-4 sm:px-6 flex items-center justify-between gap-2 select-none">
+            <div className="flex items-center gap-3 min-w-0 flex-1">
                 <button onClick={onOpenMobileMenu} className="lg:hidden p-1.5 text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 rounded-full transition cursor-pointer" aria-label="Open navigation">
                     <Menu className="size-5" />
                 </button>
@@ -12,7 +12,7 @@ export function Header({ title, subtitle, actions, onOpenMobileMenu }) {
                     {subtitle && <p className="text-xs text-zinc-400 truncate hidden sm:block leading-relaxed">{subtitle}</p>}
                 </div>
             </div>
-            {actions && <div className="flex items-center gap-2 shrink-0">{actions}</div>}
+            {actions && <div className="flex items-center gap-2 shrink-0 max-[550px]:w-full max-[550px]:justify-end">{actions}</div>}
         </header>
     );
 }

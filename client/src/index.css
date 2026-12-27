@@ -224,3 +224,25 @@ body {
     .dashboard-sky img { display: none; }
     .dashboard-sky .orbit-link { font-size: 12px; }
 }
+
+html { scrollbar-gutter: stable; }
+.workspace-main { overflow-wrap: anywhere; }
+.workspace-main img { max-width: 100%; }
+.workspace-main pre { overflow-x: auto; }
+@media (prefers-reduced-motion: no-preference) {
+    .workspace-main, .orbit-form, .orbit-intro {
+        animation: page-in 180ms ease-out both;
+    }
+    @keyframes page-in {
+        from { opacity: .3; transform: translateY(4px); }
+        to { opacity: 1; transform: none; }
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+        scroll-behavior: auto !important;
+    }
+}

@@ -1,4 +1,6 @@
-import { useState, useEffect, useCallback } from "react";
+import { useAuth } from "../context/AuthContext.jsx";
+import { downloadFile, PrivateImage } from "../components/ui/PrivateFile.jsx";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { ArrowLeft, Ban, RotateCcw, Download, CheckCircle2, XCircle, Loader2, Wrench, Globe, FileText, Clock } from "lucide-react";
 import toast from "react-hot-toast";
@@ -12,42 +14,50 @@ import { BotAvatar, formatBytes, formatDate, formatDuration } from "../utils/bot
 import { api } from "../services/api.js";
 
 export function TaskDetailPage() {
+    const { canWrite } = useAuth();
     const { id } = useParams();
     const navigate = useNavigate();
     const [task, setTask] = useState(null);
     const [loading, setLoading] = useState(true);
     const [acting, setActing] = useState(false);
 
+    const pendingFetch = useRef(null);
     const fetchTask = useCallback(async () => {
+        pendingFetch.current?.abort();
+        const controller = new AbortController();
+        pendingFetch.current = controller;
         try {
-            const { task: liveTask } = await api.get(`/api/tasks/${id}`);
-            setTask(liveTask);
+            const { task: liveTask } = await api.get(`/api/tasks/${id}`, { signal: controller.signal });
+            if (!controller.signal.aborted) setTask(liveTask);
         } catch (err) {
+            if (controller.signal.aborted) return;
             toast.error(err.message || "Task not found.");
             navigate("/tasks");
         } finally {
-            setLoading(false);
+            if (!controller.signal.aborted) setLoading(false);
         }
     }, [id, navigate]);
 
     useEffect(() => {
         fetchTask();
+        return () => pendingFetch.current?.abort();
     }, [fetchTask]);
 
     // Poll task updates while task is active
     useEffect(() => {
-        if (!task) return;
+        if (!task || acting) return;
         const isActive = ["pending", "running"].includes(task.status);
         if (!isActive) return;
 
-        const interval = setInterval(() => {
+        const interval = setTimeout(() => {
             fetchTask();
         }, 2000);
 
-        return () => clearInterval(interval);
-    }, [task?.status, fetchTask]);
+        return () => clearTimeout(interval);
+    }, [task, acting, fetchTask]);
 
     const handleCancel = async () => {
+        pendingFetch.current?.abort();
         setActing(true);
         try {
             await api.post(`/api/tasks/${id}/cancel`);
@@ -55,6 +65,7 @@ export function TaskDetailPage() {
             await fetchTask();
         } catch (err) {
             toast.error(err.response?.data?.error || "Failed to cancel task.");
+            await fetchTask();
         } finally {
             setActing(false);
         }
@@ -96,13 +107,13 @@ export function TaskDetailPage() {
                             Back
                         </Button>
                     </Link>
-                    {["pending", "running"].includes(task.status) && (
+                    {canWrite && ["pending", "running"].includes(task.status) && (
                         <Button variant="danger" size="sm" onClick={handleCancel} loading={acting}>
                             <Ban className="size-3.5" />
                             Cancel
                         </Button>
                     )}
-                    {["failed", "cancelled"].includes(task.status) && (
+                    {canWrite && ["failed", "cancelled"].includes(task.status) && (
                         <Button size="sm" onClick={handleRetry} loading={acting}>
                             <RotateCcw className="size-3.5" />
                             Retry
@@ -138,6 +149,12 @@ export function TaskDetailPage() {
                             <StatusBadge status={task.status} />
                         </div>
                     </div>
+                )}
+
+                {task.status === "cancelled" && (
+                    <p role="status" className="rounded-xl border border-zinc-700 bg-zinc-900 p-4 text-sm text-zinc-200">
+                        Task cancelled. You can retry it when you?re ready.
+                    </p>
                 )}
 
                 {/* Error Banner */}
@@ -183,14 +200,12 @@ export function TaskDetailPage() {
                                                             </p>
                                                         </div>
                                                     </div>
-                                                    <a href={api.fileDownloadUrl(file.fileId)} download={file.name}>
-                                                        <Button variant="outline" size="sm">
-                                                            <Download className="size-3.5" />
-                                                            Download
-                                                        </Button>
-                                                    </a>
+                                                    <Button variant="outline" size="sm" onClick={() => downloadFile(file.fileId, file.name)}>
+                                                        <Download className="size-3.5" />
+                                                        Download
+                                                    </Button>
                                                 </div>
-                                                {isImage && <img src={api.fileDownloadUrl(file.fileId, true)} alt={file.name} className="max-h-72 rounded-lg border border-zinc-800 object-contain bg-zinc-900" />}
+                                                {isImage && <PrivateImage fileId={file.fileId} alt={file.name} className="max-h-72 rounded-lg border border-zinc-800 object-contain bg-zinc-900" />}
                                             </div>
                                         );
                                     })}

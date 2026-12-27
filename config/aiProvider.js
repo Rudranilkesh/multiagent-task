@@ -12,7 +12,10 @@ export function getLanguageModel(){
 
     const openrouter = createOpenRouter({apiKey: apikey, ...(baseURL ? {baseURL} : {})});
 
-    return openrouter(process.env.OPENROUTER_MODEL_NAME)
+    const modelId = process.env.OPENROUTER_MODEL_NAME?.trim().replace(/;$/, "").trim()
+        .replace(/^(['"])(.+)\1$/, "$2");
+    if (!modelId) throw new Error("OPENROUTER_MODEL_NAME is required.");
+    return openrouter(modelId);
 }
 
 //Connect to openRouter image generation model

@@ -22,7 +22,7 @@ const botSchema = new mongoose.Schema({
   },
   avatar: {
     type: String,
-    default: '/character_1.png',
+    default: '/character_1.webp',
   },
   instructions: {
     type: String,

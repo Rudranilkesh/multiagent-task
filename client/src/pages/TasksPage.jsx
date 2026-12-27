@@ -1,3 +1,6 @@
+import { SearchBox, Pagination } from "../components/ui/CollectionControls.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
+import { useCollection } from "../services/useCollection.js";
 import { useState, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Plus, ListChecks, Play, RotateCcw, Ban, Trash2, ExternalLink } from "lucide-react";
@@ -11,7 +14,6 @@ import { Table } from "../components/ui/Table.jsx";
 import { Modal, ConfirmDialog } from "../components/ui/Modal.jsx";
 import { Input, Select, Textarea } from "../components/ui/Input.jsx";
 import { BotAvatar, formatDate, formatDuration } from "../utils/botIcons.jsx";
-import { useCallback } from "react";
 import { api } from "../services/api.js";
 
 const FILTERS = [
@@ -19,15 +21,18 @@ const FILTERS = [
     { key: "running", label: "Running" },
     { key: "completed", label: "Completed" },
     { key: "failed", label: "Failed" },
+    { key: "cancelled", label: "Cancelled" },
 ];
 
 export function TasksPage() {
+    const { canWrite } = useAuth();
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
-    const [tasks, setTasks] = useState([]);
     const [bots, setBots] = useState([]);
+    const [botState, setBotState] = useState("loading");
     const [filter, setFilter] = useState("all");
-    const [loading, setLoading] = useState(true);
+    const collection = useCollection("tasks", "status", filter);
+    const { items: tasks, loading, loadError, reload } = collection;
 
     // Create modal
     const [showCreate, setShowCreate] = useState(searchParams.get("new") === "1");
@@ -40,32 +45,43 @@ export function TasksPage() {
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
 
-    const loadTasks = useCallback(async (statusFilter) => {
-        try {
-            const { tasks: liveTasks } = await api.get("/api/tasks", {params: {status: statusFilter}});
-            setTasks(liveTasks || []);
-        } catch (err) {
-            toast.error(err.message || "Failed to load tasks.");
-        } finally {
-            setLoading(false);
+    const requestedBot = searchParams.get("botId");
+    useEffect(() => {
+        if (!canWrite || !showCreate) return;
+        const controller = new AbortController();
+        const { signal } = controller;
+        setBotState("loading");
+        async function loadOptions() {
+            let response;
+            try {
+                response = await api.get("/api/bots/options", { signal });
+            } catch (error) {
+                // Older servers may treat "options" as an invalid ObjectId.
+                if (signal.aborted || ![400, 404, 500].includes(error.response?.status)) throw error;
+                response = await api.get("/api/bots", { signal });
+            }
+            const options = response.bots;
+            if (requestedBot && !options.some(bot => bot._id === requestedBot)) {
+                const { bot } = await api.get("/api/bots/" + encodeURIComponent(requestedBot), { signal });
+                if (bot?._id !== requestedBot) throw new Error("Selected bot unavailable");
+                return [bot, ...options];
+            }
+            return options;
         }
-    }, []);
-
-    useEffect(() => {
-        loadTasks(filter);
-    }, [filter, loadTasks]);
-
-    useEffect(() => {
-        api.get("/api/bots").then(({bots: liveBots}) => {
-            setBots(liveBots || []);
-            setBotId((curr) => curr || (liveBots?.[0]?._id || ""));
-        }).catch((err) => toast.error(err.response?.data?.error || "Failed to load bots."));
-    }, []);
+        loadOptions().then(options => {
+            if (signal.aborted) return;
+            setBots(options);
+            setBotId(current => requestedBot || (options.some(bot => bot._id === current) ? current : options[0]?._id || ""));
+            setBotState("ready");
+        }).catch(() => {
+            if (!signal.aborted) setBotState("error");
+        });
+        return () => controller.abort();
+    }, [canWrite, showCreate, requestedBot]);
 
     useEffect(() => {
         if (searchParams.get("new") === "1") {
             setShowCreate(true);
-            if (searchParams.get("botId")) setBotId(searchParams.get("botId"));
         }
     }, [searchParams]);
 
@@ -91,7 +107,7 @@ export function TasksPage() {
             await api.post("/api/tasks", {botId, title: title.trim() || undefined, description: description.trim()});
             toast.success("Task started");
             closeCreate();
-            await loadTasks(filter);
+            reload();
         } catch (err) {
             toast.error(err.response?.data?.error || "Failed to create task.");
         } finally {
@@ -99,14 +115,18 @@ export function TasksPage() {
         }
     };
 
+    const [cancelling, setCancelling] = useState(null);
     const handleCancel = async (e, task) => {
         e.stopPropagation();
         try {
+            setCancelling(task._id);
             await api.post(`/api/tasks/${task._id}/cancel`);
             toast.success("Task cancelled");
-            await loadTasks(filter);
         } catch (err) {
             toast.error(err.response?.data?.error || "Failed to cancel task.");
+        } finally {
+            setCancelling(null);
+            reload();
         }
     };
 
@@ -115,7 +135,7 @@ export function TasksPage() {
         try {
             await api.post(`/api/tasks/${task._id}/retry`);
             toast.success("Task restarted");
-            await loadTasks(filter);
+            reload();
         } catch (err) {
             toast.error(err.response?.data?.error || "Failed to retry task.");
         }
@@ -125,10 +145,9 @@ export function TasksPage() {
         if (!deleteTarget) return;
         setDeleting(true);
         try {
-            await api.delete(`/api/tasks/${deleteTarget._id}`);
-            toast.success("Task deleted");
             setDeleteTarget(null);
-            await loadTasks(filter);
+            await collection.remove(deleteTarget._id);
+            toast.success("Task deleted");
         } catch (err) {
             toast.error(err.response?.data?.error || "Failed to delete task.");
         } finally {
@@ -178,12 +197,12 @@ export function TasksPage() {
             className: "text-right",
             render: (row) => (
                 <div className="flex items-center justify-end gap-1">
-                    {["running", "pending"].includes(row.status) && (
-                        <button onClick={(e) => handleCancel(e, row)} title="Cancel task" className="p-1.5 text-zinc-400 hover:text-rose-400 rounded-full hover:bg-rose-500/10 transition cursor-pointer">
+                    {canWrite && ["running", "pending"].includes(row.status) && (
+                        <button onClick={(e) => handleCancel(e, row)} disabled={!!cancelling} aria-busy={cancelling === row._id} title="Cancel task" className="p-1.5 text-zinc-400 hover:text-rose-400 rounded-full hover:bg-rose-500/10 transition cursor-pointer">
                             <Ban className="size-3.5" />
                         </button>
                     )}
-                    {["failed", "cancelled"].includes(row.status) && (
+                    {canWrite && ["failed", "cancelled"].includes(row.status) && (
                         <button onClick={(e) => handleRetry(e, row)} title="Retry task" className="p-1.5 text-zinc-400 hover:text-zinc-100 rounded-full hover:bg-zinc-800 transition cursor-pointer">
                             <RotateCcw className="size-3.5" />
                         </button>
@@ -191,7 +210,7 @@ export function TasksPage() {
                     <Link to={`/tasks/${row._id}`} onClick={(e) => e.stopPropagation()} title="View details" className="p-1.5 text-zinc-400 hover:text-zinc-100 rounded-full hover:bg-zinc-800 transition">
                         <ExternalLink className="size-3.5" />
                     </Link>
-                    <button
+                    {canWrite && <button
                         onClick={(e) => {
                             e.stopPropagation();
                             setDeleteTarget(row);
@@ -200,7 +219,7 @@ export function TasksPage() {
                         className="p-1.5 text-zinc-400 hover:text-rose-400 rounded-full hover:bg-rose-500/10 transition cursor-pointer"
                     >
                         <Trash2 className="size-3.5" />
-                    </button>
+                    </button>}
                 </div>
             ),
         },
@@ -210,7 +229,7 @@ export function TasksPage() {
         <AppLayout
             title="Tasks"
             subtitle="Assign work to your bots and monitor live execution."
-            actions={
+            actions={canWrite &&
                 <Button size="sm" onClick={() => setShowCreate(true)}>
                     <Plus className="size-3.5" />
                     New Task
@@ -218,11 +237,11 @@ export function TasksPage() {
             }
         >
             {/* Filters */}
-            <div className="flex items-center gap-1.5 mb-5">
+            <div className="flex flex-wrap items-center gap-1.5 mb-4">
                 {FILTERS.map((f) => (
                     <button
                         key={f.key}
-                        onClick={() => setFilter(f.key)}
+                        onClick={() => { setFilter(f.key); collection.setPage(1); }}
                         className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${filter === f.key ? "bg-zinc-100 text-zinc-950" : "bg-zinc-900 text-zinc-400 border border-zinc-800 hover:bg-zinc-800 hover:text-zinc-200"}`}
                     >
                         {f.label}
@@ -230,14 +249,17 @@ export function TasksPage() {
                 ))}
             </div>
 
+            <SearchBox collection={collection} />
             {loading ? (
                 <LoadingState message="Loading tasks..." />
+            ) : loadError ? (
+                <EmptyState title={loadError} action={<Button onClick={reload}>Try again</Button>} />
             ) : tasks.length === 0 ? (
                 <EmptyState
                     icon={ListChecks}
                     title="No tasks found"
-                    description={filter === "all" ? "Create a task and assign it to one of your bots to get started." : `No ${filter} tasks right now.`}
-                    action={
+                    description={collection.query ? "Try another title or description." : !canWrite ? "No tasks match this filter." : filter === "all" ? "Create a task and assign it to one of your bots to get started." : `No ${filter} tasks right now.`}
+                    action={canWrite && !collection.query &&
                         <Button size="sm" onClick={() => setShowCreate(true)}>
                             <Plus className="size-3.5" />
                             Create Task
@@ -249,8 +271,10 @@ export function TasksPage() {
             )}
 
             {/* Create Task Modal */}
-            <Modal open={showCreate} onClose={closeCreate} title="Create New Task" description="Select a bot and describe what you want it to accomplish.">
-                {bots.length === 0 ? (
+            <Modal open={showCreate && canWrite} onClose={closeCreate} title="Create New Task" description="Select a bot and describe what you want it to accomplish.">
+                {botState === "loading" ? <LoadingState message="Loading bots..." />
+                    : botState === "error" ? <p role="alert">Could not load bots. Reopen this form to retry.</p>
+                    : bots.length === 0 ? (
                     <div className="text-center py-4 space-y-3">
                         <p className="text-xs text-zinc-400">You need at least one bot before creating a task.</p>
                         <Link to="/bots/new">
@@ -284,6 +308,7 @@ export function TasksPage() {
                 )}
             </Modal>
 
+            <Pagination collection={collection} />
             <ConfirmDialog open={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)} onConfirm={handleDelete} loading={deleting} title="Delete Task" description={`Delete "${deleteTarget?.title}" and its execution logs?`} confirmLabel="Delete" />
         </AppLayout>
     );

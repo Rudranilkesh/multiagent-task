@@ -14,12 +14,12 @@ function getBrowserbaseClient(){
 
 
 //run a live web search ia Browserbase's search API
-export async function performBrowserbaseSearch({query, maxResults= 5, signal}){
+export async function performBrowserbaseSearch({query, maxResults= 5, signal, mode = "advanced"}){
     if (!query) throw new Error("Search query cannot be empty.");
     
     const {bb} = getBrowserbaseClient();
 
-    const response = await bb.search.web({query, numResults:maxResults,provider:"parallel", mode: "advanced"}, {signal});
+    const response = await bb.search.web({query, numResults:maxResults,provider:"parallel", excerpts: true, mode}, {signal});
 
     return {provider: "browserbase", query, results: normalizeSearchResults(response?.results)}
 }

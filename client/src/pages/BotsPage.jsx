@@ -1,4 +1,7 @@
-import { useState, useEffect } from "react";
+import { useCollection } from "../services/useCollection.js";
+import { SearchBox, Pagination } from "../components/ui/CollectionControls.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Plus, Bot as BotIcon, MessageSquare, Play, MoreVertical, Trash2 } from "lucide-react";
 import { AppLayout } from "../components/layout/AppLayout.jsx";
@@ -9,40 +12,24 @@ import { LoadingState } from "../components/ui/LoadingState.jsx";
 import { Dropdown } from "../components/ui/Dropdown.jsx";
 import { ConfirmDialog, Modal } from "../components/ui/Modal.jsx";
 import { BotAvatar } from "../utils/botIcons.jsx";
-import { api } from "../services/api.js";
 import toast from "react-hot-toast";
 
 export function BotsPage() {
+    const { canWrite } = useAuth();
     const navigate = useNavigate();
-    const [bots, setBots] = useState([]);
-    const [loading, setLoading] = useState(true);
+    const collection = useCollection("bots");
+    const { items: bots, loading, loadError, reload } = collection;
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
     const [detailBot, setDetailBot] = useState(null);
-
-    const loadData = async () => {
-        try {
-            const { bots: liveBots } = await api.get("/api/bots");
-            setBots(liveBots || []);
-        } catch (err) {
-            toast.error(err.message || "Failed to load bots.");
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    useEffect(() => {
-        loadData();
-    }, []);
 
     const handleDelete = async () => {
         if (!deleteTarget) return;
         setDeleting(true);
         try {
-            await api.delete(`/api/bots/${deleteTarget._id}`);
-            toast.success("Bot deleted");
             setDeleteTarget(null);
-            await loadData();
+            await collection.remove(deleteTarget._id);
+            toast.success("Bot deleted");
         } catch (err) {
             toast.error(err.response?.data?.error || "Failed to delete bot.");
         } finally {
@@ -53,8 +40,8 @@ export function BotsPage() {
     const capabilityLabels = (tools = {}) => {
         const list = [];
         if (tools.webSearch) list.push("Web Search");
-        if (tools.browserAutomation) list.push("Browser");
-        if (tools.apiRequests) list.push("API");
+        if (tools.browser) list.push("Browser");
+        if (tools.apiRequest) list.push("API");
         if (tools.reportGeneration) list.push("Reports");
         if (tools.imageGeneration) list.push("Image Gen");
         return list;
@@ -64,7 +51,7 @@ export function BotsPage() {
         <AppLayout
             title="My Bots"
             subtitle="Create, configure, and manage your AI agents."
-            actions={
+            actions={canWrite &&
                 <Link to="/bots/new">
                     <Button size="sm">
                         <Plus className="size-3.5" />
@@ -73,16 +60,19 @@ export function BotsPage() {
                 </Link>
             }
         >
+            <SearchBox collection={collection} />
             {loading ? (
                 <LoadingState message="Loading your bots..." />
+            ) : loadError ? (
+                <EmptyState title={loadError} action={<Button onClick={reload}>Try again</Button>} />
             ) : (
                 <div className="space-y-8">
                     {bots.length === 0 ? (
                         <EmptyState
                             icon={BotIcon}
-                            title="No bots yet"
-                            description="Create a custom bot from scratch or pick one of the ready-to-use templates below."
-                            action={
+                            title={collection.query ? "No matching bots" : "No bots yet"}
+                            description={collection.query ? "Try another name or description." : canWrite ? "Create a bot from scratch or start with a template." : "No bots are available."}
+                            action={canWrite && !collection.query &&
                                 <Link to="/bots/new">
                                     <Button>
                                         <Plus className="size-3.5" />
@@ -122,7 +112,7 @@ export function BotsPage() {
                                                             danger: true,
                                                             onClick: () => setDeleteTarget(bot),
                                                         },
-                                                    ]}
+                                                    ].filter(item => canWrite || !item.danger)}
                                                 />
                                             </div>
                                         </div>
@@ -145,12 +135,12 @@ export function BotsPage() {
                                                 Chat
                                             </Button>
                                         </Link>
-                                        <Link to={`/tasks?new=1&botId=${bot._id}`} className="flex-1">
+                                        {canWrite && <Link to={`/tasks?new=1&botId=${bot._id}`} className="flex-1">
                                             <Button size="sm" className="w-full">
                                                 <Play className="size-3.5" />
                                                 Run Task
                                             </Button>
-                                        </Link>
+                                        </Link>}
                                     </div>
                                 </Card>
                             ))}
@@ -159,6 +149,7 @@ export function BotsPage() {
                 </div>
             )}
 
+            <Pagination collection={collection} />
             <ConfirmDialog
                 open={Boolean(deleteTarget)}
                 onClose={() => setDeleteTarget(null)}
@@ -177,7 +168,7 @@ export function BotsPage() {
                             <pre className="p-3 bg-zinc-950 border border-zinc-800 rounded-xl whitespace-pre-wrap font-sans text-zinc-300 leading-relaxed">{detailBot.instructions || "No custom instructions."}</pre>
                         </div>
 
-                        <div className="flex justify-end gap-2 pt-2">
+                        {canWrite && <div className="flex justify-end gap-2 pt-2">
                             <Button
                                 size="sm"
                                 onClick={() => {
@@ -188,7 +179,7 @@ export function BotsPage() {
                             >
                                 Start Task
                             </Button>
-                        </div>
+                        </div>}
                     </div>
                 )}
             </Modal>

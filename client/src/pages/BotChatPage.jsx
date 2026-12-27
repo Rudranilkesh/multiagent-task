@@ -1,3 +1,5 @@
+import { downloadFile, PrivateImage } from "../components/ui/PrivateFile.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
 import { useState, useEffect, useRef } from "react";
 import { useParams, Link } from "react-router-dom";
 import { ArrowLeft, Send, Trash2, Wrench, Download, FileText, Loader2, MessageSquare } from "lucide-react";
@@ -8,10 +10,11 @@ import { LoadingState } from "../components/ui/LoadingState.jsx";
 import { EmptyState } from "../components/ui/EmptyState.jsx";
 import { ConfirmDialog } from "../components/ui/Modal.jsx";
 import { Markdown } from "../components/ui/Markdown.jsx";
-import { BotAvatar, formatBytes } from "../utils/botIcons.jsx";
+import { BotAvatar, formatBytes, formatDate } from "../utils/botIcons.jsx";
 import { api } from "../services/api.js";
 
 export function BotChatPage() {
+    const { user, canWrite } = useAuth();
     const { botId } = useParams();
     const [bot, setBot] = useState(null);
     const [messages, setMessages] = useState([]);
@@ -22,18 +25,23 @@ export function BotChatPage() {
     const bottomRef = useRef(null);
 
     useEffect(() => {
+        const controller = new AbortController();
+        setLoading(true);
+        setBot(null);
+        setMessages([]);
         async function load() {
             try {
-                const res = await api.get(`/api/chat/${botId}`);
+                const res = await api.get(`/api/chat/${botId}`, { signal: controller.signal });
                 setBot(res.bot);
                 setMessages(res.session?.messages || []);
             } catch (err) {
-                toast.error(err.message || "Failed to load chat.");
+                if (!controller.signal.aborted) toast.error(err.response?.data?.error || "Failed to load chat.");
             } finally {
-                setLoading(false);
+                if (!controller.signal.aborted) setLoading(false);
             }
         }
         load();
+        return () => controller.abort();
     }, [botId]);
 
     useEffect(() => {
@@ -58,6 +66,7 @@ export function BotChatPage() {
             const res = await api.post(`/api/chat/${botId}/message`, {message: text});
             setMessages(res.session?.messages || []);
         } catch (err) {
+            setInput(current => current || text);
             setMessages((prev) => prev.filter((m) => m._id !== optimisticUserMsg._id));
             toast.error(err.response?.data?.error || "Failed to send message.");
         } finally {
@@ -85,6 +94,8 @@ export function BotChatPage() {
         );
     }
 
+    if (!bot) return <AppLayout title="Chat"><EmptyState title="Conversation unavailable" action={<Link to="/bots">Back to my bots</Link>} /></AppLayout>;
+
     return (
         <AppLayout
             title={bot ? `Chat with ${bot.name}` : "Chat"}
@@ -97,7 +108,7 @@ export function BotChatPage() {
                             Bots
                         </Button>
                     </Link>
-                    {messages.length > 0 && (
+                    {canWrite && messages.length > 0 && (
                         <Button variant="outline" size="sm" onClick={() => setShowClearConfirm(true)}>
                             <Trash2 className="size-3.5" />
                             Clear
@@ -117,12 +128,11 @@ export function BotChatPage() {
                         messages.map((msg, idx) => (
                             <div key={msg._id || idx} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
                                 <div className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm ${msg.role === "user" ? "bg-zinc-800 text-zinc-100 border border-zinc-700/70" : "bg-zinc-900 border border-zinc-800 text-zinc-100"}`}>
-                                    {msg.role === "assistant" && (
-                                        <div className="flex items-center gap-1.5 mb-1.5 text-xs font-semibold text-zinc-400">
-                                            <BotAvatar name={bot?.avatar} className="size-3.5" />
-                                            <span>{bot?.name}</span>
-                                        </div>
-                                    )}
+                                    <div className="flex items-center gap-1.5 mb-1.5 text-xs text-zinc-400">
+                                        {msg.role === "assistant" && <BotAvatar name={bot.avatar} className="size-3.5" />}
+                                        <span className="font-semibold">{msg.role === "assistant" ? bot.name : user.name}</span>
+                                        {msg.timestamp && <time dateTime={msg.timestamp}>{formatDate(msg.timestamp)}</time>}
+                                    </div>
 
                                     {msg.role === "assistant" ? <Markdown content={msg.content} /> : <div className="whitespace-pre-wrap leading-relaxed">{msg.content}</div>}
 
@@ -146,14 +156,14 @@ export function BotChatPage() {
                                                 const isImage = /^(png|jpe?g|webp|gif)$/i.test(file.format || file.name?.split(".").pop() || "");
                                                 return (
                                                     <div key={file.fileId} className="space-y-2">
-                                                        {isImage && <img src={api.fileDownloadUrl(file.fileId, true)} alt={file.name} className="max-h-64 rounded-xl border border-zinc-800 object-contain bg-zinc-950" />}
-                                                        <a href={api.fileDownloadUrl(file.fileId)} download={file.name} className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-zinc-950/70 border border-zinc-800 hover:bg-zinc-800/70 text-xs transition">
+                                                        {isImage && <PrivateImage fileId={file.fileId} alt={file.name} className="max-h-64 rounded-xl border border-zinc-800 object-contain bg-zinc-950" />}
+                                                        <button type="button" onClick={() => downloadFile(file.fileId, file.name)} className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-zinc-950/70 border border-zinc-800 hover:bg-zinc-800/70 text-xs transition">
                                                             <span className="flex items-center gap-2 truncate font-medium text-zinc-200">
                                                                 <FileText className="size-3.5 text-zinc-400" />
                                                                 {file.name} ({formatBytes(file.size)})
                                                             </span>
                                                             <Download className="size-3.5 text-zinc-400 shrink-0" />
-                                                        </a>
+                                                        </button>
                                                     </div>
                                                 );
                                             })}
@@ -176,20 +186,20 @@ export function BotChatPage() {
                 </div>
 
                 {/* Composer */}
-                <form onSubmit={handleSend} className="p-3 border-t border-zinc-800 bg-zinc-900/60 flex items-center gap-2">
+                {canWrite && <form onSubmit={handleSend} className="p-3 border-t border-zinc-800 bg-zinc-900/60 flex items-center gap-2">
                     <input
                         type="text"
                         value={input}
                         onChange={(e) => setInput(e.target.value)}
                         placeholder={`Message ${bot?.name || "bot"}...`}
                         disabled={sending}
-                        className="flex-1 h-10 px-3.5 text-sm bg-zinc-950 border border-zinc-800 text-zinc-100 placeholder:text-zinc-500 rounded-xl focus:outline-none focus:border-zinc-600"
+                        className="min-w-0 flex-1 h-10 px-3.5 text-sm bg-zinc-950 border border-zinc-800 text-zinc-100 placeholder:text-zinc-500 rounded-xl focus:outline-none focus:border-zinc-600"
                     />
                     <Button type="submit" disabled={!input.trim() || sending}>
                         <Send className="size-4" />
                         Send
                     </Button>
-                </form>
+                </form>}
             </div>
 
             <ConfirmDialog open={showClearConfirm} onClose={() => setShowClearConfirm(false)} onConfirm={handleClear} title="Clear Chat History" description="Remove all messages from this chat session?" confirmLabel="Clear Chat" />

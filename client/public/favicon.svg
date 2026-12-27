@@ -1,5 +1,17 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-5 -5 74 74" color="#d7ecf4"><rect x="-5" y="-5" width="74" height="74" rx="18" fill="#133495"/><g fill="none" stroke="currentColor" stroke-width="4.6" transform="rotate(-36 32 32)">
-  <ellipse cx="32" cy="32" rx="28" ry="23"/>
-  <ellipse cx="32" cy="32" rx="28" ry="12"/>
-  <path d="M5 32h54"/>
-</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -8 80 80">
+  <title>Agentra</title>
+  <defs>
+    <linearGradient id="blue" x2="0" y2="1">
+      <stop stop-color="#4577d2"/>
+      <stop offset=".55" stop-color="#1a42ac"/>
+      <stop offset="1" stop-color="#133495"/>
+    </linearGradient>
+  </defs>
+  <rect width="80" height="80" x="-8" y="-8" rx="18" fill="url(#blue)"/>
+  <path d="M10 53 32 10l22 43M20 35h24" fill="none" stroke="#d7ecf4" stroke-width="8" stroke-linejoin="round"/>
+  <g fill="#fff">
+    <circle cx="32" cy="10" r="8"/>
+    <circle cx="10" cy="53" r="8"/>
+    <circle cx="54" cy="53" r="8"/>
+  </g>
+</svg>

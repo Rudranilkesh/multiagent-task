@@ -1,3 +1,4 @@
+import { writeLimit } from "./requests.js";
 import { clerkClient, getAuth } from "@clerk/express";
 import { User } from "../models/User.models.js";
 
@@ -44,5 +45,11 @@ export async function requireAuth(req, res, next) {
         const profile = await clerkClient.users.getUser(userId);
         req.user = (await syncUser(profile)).toObject();
     }
-    next();
+    req.role = req.user.role ?? "member";
+    if (["GET", "HEAD"].includes(req.method)) return next();
+    if (req.role !== "member") return res.status(403).json({ error: "This account is read-only." });
+    if (!req.headers.authorization?.startsWith("Bearer ")) {
+        return res.status(401).json({ error: "A Clerk session token is required." });
+    }
+    return writeLimit(req, res, next);
 }

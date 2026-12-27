@@ -1,39 +1,40 @@
 export const BOT_AVATAR_OPTIONS = [
-    { id: "/character_1.png", label: "Character 1", image: "/character_1.png" },
-    { id: "/character_2.png", label: "Character 2", image: "/character_2.png" },
-    { id: "/character_3.png", label: "Character 3", image: "/character_3.png" },
-    { id: "/character_4.png", label: "Character 4", image: "/character_4.png" },
-    { id: "/character_5.png", label: "Character 5", image: "/character_5.png" },
-    { id: "/character_6.png", label: "Character 6", image: "/character_6.png" },
-    { id: "/character_7.png", label: "Character 7", image: "/character_7.png" },
-    { id: "/character_8.png", label: "Character 8", image: "/character_8.png" },
-    { id: "/character_9.png", label: "Character 9", image: "/character_9.png" },
+    { id: "/character_1.webp", label: "Character 1", image: "/character_1.webp" },
+    { id: "/character_2.webp", label: "Character 2", image: "/character_2.webp" },
+    { id: "/character_3.webp", label: "Character 3", image: "/character_3.webp" },
+    { id: "/character_4.webp", label: "Character 4", image: "/character_4.webp" },
+    { id: "/character_5.webp", label: "Character 5", image: "/character_5.webp" },
+    { id: "/character_6.webp", label: "Character 6", image: "/character_6.webp" },
+    { id: "/character_7.webp", label: "Character 7", image: "/character_7.webp" },
+    { id: "/character_8.webp", label: "Character 8", image: "/character_8.webp" },
+    { id: "/character_9.webp", label: "Character 9", image: "/character_9.webp" },
 ];
 
 // Fallback map for legacy icon names stored in older bot records
 const LEGACY_AVATAR_MAP = {
-    Bot: "/character_1.png",
-    Search: "/character_1.png",
-    Megaphone: "/character_2.png",
-    BarChart3: "/character_3.png",
-    Code2: "/character_4.png",
-    Sparkles: "/character_5.png",
-    FileText: "/character_6.png",
-    Globe: "/character_7.png",
-    Cpu: "/character_8.png",
-    Briefcase: "/character_9.png",
+    Bot: "/character_1.webp",
+    Search: "/character_1.webp",
+    Megaphone: "/character_2.webp",
+    BarChart3: "/character_3.webp",
+    Code2: "/character_4.webp",
+    Sparkles: "/character_5.webp",
+    FileText: "/character_6.webp",
+    Globe: "/character_7.webp",
+    Cpu: "/character_8.webp",
+    Briefcase: "/character_9.webp",
 };
 
-export function BotAvatar({ name = "/character_1.png", className = "size-5", alt = "Bot Avatar" }) {
-    const src = name?.startsWith("/") || name?.startsWith("http") ? name : LEGACY_AVATAR_MAP[name] || "/character_1.png";
+export function BotAvatar({ name = "/character_1.webp", className = "size-5", alt = "Bot Avatar" }) {
+    const src = name?.startsWith("/") || name?.startsWith("http") ? name : LEGACY_AVATAR_MAP[name] || "/character_1.webp";
 
     return (
         <img
-            src={src}
+            loading="lazy" decoding="async" width="48" height="48"
+            src={src.replace(/^\/character_([1-9])\.png$/, "/character_$1.webp")}
             alt={alt}
             className={`${className} object-cover rounded-full select-none shrink-0`}
             onError={(e) => {
-                e.currentTarget.style.display = "none";
+                if (!e.currentTarget.src.endsWith("/character_1.webp")) e.currentTarget.src = "/character_1.webp";
             }}
         />
     );
