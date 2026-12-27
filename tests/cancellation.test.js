@@ -12,7 +12,9 @@ import { Task } from "../models/Task.model.js";
 import { User } from "../models/User.models.js";
 import Bot from "../models/Bot.model.js";
 import { cancelTask, retryTask } from "../controllers/taskController.js";
-import { startTaskExecution } from "../services/agentEngine.js";
+import { FileRecord } from "../models/FileRecord.model.js";
+import { savePrivateFile } from "../services/storageService.js";
+import { finishRun, startTaskExecution } from "../services/agentEngine.js";
 import { activeTaskControllers } from "../data/assets.js";
 
 async function call(handler, task, user) {
@@ -42,7 +44,7 @@ test("task cancellation persists, aborts the provider and isolates retries", {
     provider.listen(0, "127.0.0.1");
     await once(provider, "listening");
     const port = provider.address().port;
-    const db = spawn("mongod", ["--dbpath", dir, "--port", "0", "--bind_ip", "127.0.0.1"], {windowsHide: true});
+    const db = spawn("mongod", ["--replSet", "rsTest", "--dbpath", dir, "--port", "0", "--bind_ip", "127.0.0.1"], {windowsHide: true});
     const stopped = once(db, "exit");
     t.after(async () => {
         provider.closeAllConnections();
@@ -59,7 +61,15 @@ test("task cancellation persists, aborts the provider and isolates retries", {
     assert.ok(line, "MongoDB did not start");
     const dbPort = JSON.parse(line).attr.port;
     assert.ok(dbPort > 0);
-    await mongoose.connect("mongodb://127.0.0.1:" + dbPort + "/test");
+    const host = "127.0.0.1:" + dbPort;
+    const uri = "mongodb://" + host + "/test";
+    const setup = await mongoose.mongo.MongoClient.connect(uri + "?directConnection=true");
+    try {
+        await setup.db("admin").command({replSetInitiate: {_id: "rsTest", members: [{_id: 0, host}]}});
+    } finally {
+        await setup.close();
+    }
+    await mongoose.connect(uri + "?replicaSet=rsTest");
     process.env.OPENROUTER_API_KEY = "local-test";
     process.env.OPENROUTER_MODEL_NAME = "test/model";
     process.env.OPENROUTER_BASE_URL = "http://127.0.0.1:" + port;
@@ -81,6 +91,19 @@ test("task cancellation persists, aborts the provider and isolates retries", {
     const user = await User.create({name: "Owner", email: "owner@example.org"});
     const bot = await Bot.create({userId: user._id, name: "Test"});
     const base = {userId: user._id, botId: bot._id, title: "Test", description: "Say hello"};
+    const attempt = await Task.create({...base, status: "running", runId: "first"});
+    const pendingFiles = [];
+    await savePrivateFile({pendingFiles, userId: user._id, taskId: attempt._id,
+        originalName: "report.txt", format: "txt", buffer: Buffer.from("report")});
+    assert.equal(await FileRecord.countDocuments(), 0);
+    assert.equal(await call(cancelTask, attempt, user), 200);
+    const next = await Task.findByIdAndUpdate(attempt.id, {runId: "next", status: "running"}, {returnDocument: "after"});
+    await finishRun(attempt, "completed", "late", {pendingFiles});
+    assert.equal(await FileRecord.countDocuments(), 0);
+    await finishRun(next, "completed", "done", {pendingFiles});
+    assert.equal(await FileRecord.countDocuments(), 1);
+    assert.equal((await Task.findById(next.id)).status, "completed");
+
     const queued = await Task.create(base);
     assert.equal(await call(cancelTask, queued, {_id: new mongoose.Types.ObjectId()}), 404);
     assert.equal(await call(cancelTask, queued, user), 200);

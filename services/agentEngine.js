@@ -1,5 +1,6 @@
 import { isQuickFact, quickFactOptions } from "./researchBudget.js";
 import { generateText, stepCountIs } from "ai";
+import { FileRecord } from "../models/FileRecord.model.js";
 import { Task } from "../models/Task.model.js";
 import Bot from "../models/Bot.model.js";
 import { User } from "../models/User.models.js";
@@ -53,18 +54,24 @@ function logBrowserActivity(task, activity){
 
 
 // Commit the terminal state and timeline entry together, only for this attempt.
-async function finishRun(task, status, message, result) {
+export async function finishRun(task, status, message, result) {
     const completedAt = new Date();
     const durationMs = task.startedAt ? Math.max(0, completedAt - task.startedAt) : 0;
     const push = {
         executionLogs: { $each: [{ timestamp: completedAt, type: status, message: message.slice(0, 1000) }], $slice: -100 }
     };
     if (result?.generatedFiles?.length) push.generatedFiles = { $each: result.generatedFiles };
-    await Task.updateOne(
+    const update = session => Task.updateOne(
         { _id: task._id, userId: task.userId, runId: task.runId, status: task.status },
         { $set: { status, completedAt, durationMs, error: result ? "" : message,
-            finalResult: result?.finalContent || "" }, $push: push }
+            finalResult: result?.finalContent || "" }, $push: push }, { session }
     );
+    if (!result?.pendingFiles?.length) return update();
+    // Only the attempt winning the terminal transition can publish its files.
+    await Task.db.transaction(async session => {
+        const { matchedCount } = await update(session);
+        if (matchedCount) await FileRecord.insertMany(result.pendingFiles, { session });
+    });
 }
 
 // Build the final answer from the model output or gathered tool findings
@@ -115,11 +122,11 @@ async function finalizeOutput(model, systemPrompt, userPromptContent, result, to
 export async function runUnifiedAgentLoop(user, bot, systemPrompt = "", messages, signal, taskId = null, maxSteps = 20, onStepLog, onBrowserActivity){
     const model = getLanguageModel();
     const generatedFiles = [];
-    const pendingFiles = taskId ? undefined : [];
+    const pendingFiles = [];
     const request = messages.at(-1).content;
     const prompt = taskId ? request.replace(/^Task Title: .*?\nInstructions:\n/s, "") : request;
     const title = taskId ? request.match(/^Task Title: (.*?)\nInstructions:\n/s)?.[1] : null;
-    const quickFact = isQuickFact(prompt) && !(title && FILE_INTENT_REGEX.test(title));
+    const quickFact = isQuickFact(prompt, title, bot.instructions, messages.slice(0, -1));
     const ctx = { user, bot, taskId, pendingFiles, quickFact, signal, browserSession: null, generatedFiles, onBrowserActivity };
     const available = buildBotTools(ctx);
     const { tools, prepareStep } = quickFact ? quickFactOptions(available, prompt) : { tools: available };

@@ -19,7 +19,7 @@ export async function performBrowserbaseSearch({query, maxResults= 5, signal, mo
     
     const {bb} = getBrowserbaseClient();
 
-    const response = await bb.search.web({query, numResults:maxResults,provider:"parallel", mode}, {signal});
+    const response = await bb.search.web({query, numResults:maxResults,provider:"parallel", excerpts: true, mode}, {signal});
 
     return {provider: "browserbase", query, results: normalizeSearchResults(response?.results)}
 }

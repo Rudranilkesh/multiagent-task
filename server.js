@@ -41,7 +41,7 @@ app.use("/api/chat", chatRouter);
 
 app.use(errorHandler);
 await connectDB();
-startCache();
+await startCache();
 
 const port = process.env.PORT || 5000;
 app.listen(port, () => console.log(`Server is running on port ${port}`));

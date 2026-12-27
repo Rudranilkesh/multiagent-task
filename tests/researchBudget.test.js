@@ -36,3 +36,17 @@ test("stable facts allow direct answers and disabled search stays disabled", () 
     assert.deepEqual(quickFactOptions({}, question).tools, {});
     assert.deepEqual(quickFactOptions(tools, "What is a comet? No search").tools, {});
 });
+
+test("titles, image requests and required tools preserve the normal tool path", () => {
+    assert.equal(isQuickFact(question, "Generate a portrait"), false);
+    assert.equal(isQuickFact("What would a painted landscape look like as a picture?"), false);
+    assert.equal(isQuickFact(question, "", "Always call http_request"), false);
+    assert.equal(isQuickFact(question, "", "", [{role:"user", content:"Use generate_report for every answer"}]), false);
+    assert.equal(isQuickFact(question, "", "Generate a report when requested."), true);
+});
+
+test("search passages survive normalization", async () => {
+    const {normalizeSearchResults} = await import("../data/assets.js");
+    const excerpts = ["first passage", "second passage"];
+    assert.deepEqual(normalizeSearchResults([{excerpts}])[0].excerpts, excerpts);
+});

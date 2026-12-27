@@ -45,20 +45,43 @@ export function TasksPage() {
     const [deleteTarget, setDeleteTarget] = useState(null);
     const [deleting, setDeleting] = useState(false);
 
+    const requestedBot = searchParams.get("botId");
     useEffect(() => {
         if (!canWrite || !showCreate) return;
+        const controller = new AbortController();
+        const { signal } = controller;
         setBotState("loading");
-        api.get("/api/bots/options").then(({bots: liveBots}) => {
-            setBots(liveBots);
+        async function loadOptions() {
+            let response;
+            try {
+                response = await api.get("/api/bots/options", { signal });
+            } catch (error) {
+                // Older servers may treat "options" as an invalid ObjectId.
+                if (signal.aborted || ![400, 404, 500].includes(error.response?.status)) throw error;
+                response = await api.get("/api/bots", { signal });
+            }
+            const options = response.bots;
+            if (requestedBot && !options.some(bot => bot._id === requestedBot)) {
+                const { bot } = await api.get("/api/bots/" + encodeURIComponent(requestedBot), { signal });
+                if (bot?._id !== requestedBot) throw new Error("Selected bot unavailable");
+                return [bot, ...options];
+            }
+            return options;
+        }
+        loadOptions().then(options => {
+            if (signal.aborted) return;
+            setBots(options);
+            setBotId(current => requestedBot || (options.some(bot => bot._id === current) ? current : options[0]?._id || ""));
             setBotState("ready");
-            setBotId(curr => liveBots.some(bot => bot._id === curr) ? curr : liveBots[0]?._id || "");
-        }).catch(() => setBotState("error"));
-    }, [canWrite, showCreate]);
+        }).catch(() => {
+            if (!signal.aborted) setBotState("error");
+        });
+        return () => controller.abort();
+    }, [canWrite, showCreate, requestedBot]);
 
     useEffect(() => {
         if (searchParams.get("new") === "1") {
             setShowCreate(true);
-            if (searchParams.get("botId")) setBotId(searchParams.get("botId"));
         }
     }, [searchParams]);
 

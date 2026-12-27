@@ -178,6 +178,7 @@ export function normalizeSearchResults(results = []) {
         title: r.title || "",
         url: r.url || "",
         snippet: r.snippet || r.content || r.description || "",
+        excerpts: Array.isArray(r.excerpts) ? r.excerpts : [],
         publishedDate: r.publishedDate || "",
     }));
 }

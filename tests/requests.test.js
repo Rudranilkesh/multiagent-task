@@ -64,3 +64,11 @@ test("Brotli negotiation and member write throttling", async t => {
         await response.text();
     }
 });
+
+test("legacy list clients without query parameters receive all rows", async () => {
+    const req = {query: {}};
+    checked(listParams, req);
+    const rows = Array.from({length: 13}, (_, id) => ({id}));
+    const model = {find(){return this;}, select(){return this;}, sort(){return this;}, lean(){return rows;}};
+    assert.deepEqual(await paginate(req, model, {}, []), {items: rows});
+});

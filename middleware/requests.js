@@ -50,6 +50,7 @@ export function listParams(req, res, next) {
     const result = query.safeParse(req.query);
     if (!result.success) return res.status(400).json({ error: "Invalid search, filter or page." });
     req.list = result.data;
+    req.list.legacy = Object.keys(req.query).length === 0;
     next();
 }
 
@@ -59,11 +60,12 @@ export async function paginate(req, model, filter, fields, projection, populate 
         const literal = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
         filter.$or = fields.map(field => ({ [field]: literal }));
     }
-    const rows = model.find(filter).select(projection).sort({ createdAt: -1, _id: -1 })
-        .skip((page - 1) * limit).limit(limit);
+    const rows = model.find(filter).select(projection).sort({ createdAt: -1, _id: -1 });
+    if (!req.list.legacy) rows.skip((page - 1) * limit).limit(limit);
     for (const [path, select] of populate) {
         rows.populate({path, select, match: {userId: req.user._id}});
     }
+    if (req.list.legacy) return { items: await rows.lean() };
     const [items, total] = await Promise.all([rows.lean(), model.countDocuments(filter)]);
     return { items, pagination: { page, limit, total, pages: Math.ceil(total / limit) } };
 }

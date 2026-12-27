@@ -21,3 +21,11 @@ Members can work with their own data. Viewers can read their own data and downlo
 Limits are 240 requests per IP and 30 writes per user per minute, per server process. Configure the trusted proxy boundary for the actual deployment before enabling forwarded client addresses. Clerk owns passwords and cookies. Use live Clerk credentials and an HTTPS client origin in production. Only publishable configuration belongs in Vite. The server requires Clerk bearer tokens on writes.
 
 Run `npm test` for API regression tests. In client, run `npm run avatars` after editing source PNGs and `npm run build` for production.
+
+## Deployment and rollback
+
+Use a MongoDB replica set for atomic task file publication and chat writes. Redis keys include the bots collection UUID. Without collection metadata access the API bypasses Redis. Use separate Redis instances for cloned databases that preserve collection UUIDs.
+
+1. Pause writes and task submissions at ingress. Drain active runs, then stop all old API instances and workers, including background processes with database access. Verify none remain before enabling retries or cancellation on the new version.
+2. Upgrade every API instance before releasing the client. Test viewer writes for HTTP 403 on each instance and verify cancellation survives a late completion. Only then reopen writes and assign viewer roles. Refresh cached clients.
+3. For rollback, pause writes again and drain workers. Restore the compatible client first. Keep writes blocked on any version lacking role checks or run fencing until equivalent enforcement is restored. Stored viewer roles alone cannot protect writes through an old API.
