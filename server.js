@@ -30,6 +30,14 @@ app.use("/api", apiLimit, (_req, res, next) => {
     next();
 });
 app.use(express.json({ limit: "100kb" }));
+
+// Public liveness probe for uptime monitors and deployment health checks.
+// Keep this independent of authentication and database state so it only
+// reports whether the HTTP server is reachable.
+app.get("/api/health", (_req, res) => {
+    res.status(200).json({ status: "ok", service: "agentra-api" });
+});
+
 app.use("/api", clerkMiddleware({ authorizedParties: [origin] }));
 
 app.get("/", (_req, res) => res.send("server is Live"));
