@@ -14,7 +14,7 @@ import { BotAvatar, formatDate } from "../utils/botIcons.jsx";
 import { api } from "../services/api.js";
 
 export function DashboardPage() {
-    const { user } = useAuth();
+    const { user, canWrite } = useAuth();
     const navigate = useNavigate();
     const [data, setData] = useState(null);
     const [bots, setBots] = useState([]);
@@ -122,7 +122,7 @@ export function DashboardPage() {
         <AppLayout
             title="Dashboard"
             subtitle={`Welcome, ${user.name}`}
-            actions={
+            actions={canWrite &&
                 <div className="flex items-center gap-2">
                     <Link to="/bots/new">
                         <Button variant="outline" size="sm">
@@ -172,7 +172,7 @@ export function DashboardPage() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 {/* Quick Task & Recent Tasks */}
                 <div className="lg:col-span-2 space-y-6">
-                    <Card>
+                    {canWrite && <Card>
                         <CardHeader title="Quick Task" description="Assign an immediate task to any active bot and watch it execute live." />
                         {bots.length === 0 ? (
                             <div className="mt-4">
@@ -208,7 +208,7 @@ export function DashboardPage() {
                                 </div>
                             </form>
                         )}
-                    </Card>
+                    </Card>}
 
                     <Card>
                         <CardHeader
