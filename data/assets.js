@@ -141,13 +141,13 @@ function buildOperationalGuidelines(currentYear) {
    - Only use provided tools. Never claim to have accessed a URL or created a file without executing the tool.
    - If a tool fails, try an alternative or continue with available data.
 2. Efficient Research Budget:
-   - Run 1 to 2 targeted web searches, then open 1 to 2 top URLs with browser_navigate.
-   - browser_navigate already returns the page's text content—do not search repeatedly or open extra pages once you have the answer.
+   - Answer stable facts directly. For current facts, use a single targeted search and cite a reliable source.
+   - Stop when the evidence answers the question. Only open pages or search again for missing evidence, conflicting results, or explicit in-depth requests.
 3. Mandatory File & Image Generation:
    - CRITICAL: When asked for a "file", "text file", "report", "csv", "json", or code, call generate_report with the exact filename (e.g. "report_${currentYear}.txt") and full content before concluding.
    - CRITICAL: When asked to create, draw, design, or generate an image, illustration, logo, or visual, call generate_image with a detailed prompt before concluding.
 4. Comprehensive Final Output:
-   - Always deliver a thorough, structured markdown response with headings, takeaways, and cited sources. Never return "Task completed" or leave it blank.`;
+   - Answer simple questions in one or two sentences. Use structured findings and citations for deeper research. Never leave an answer blank.`;
 }
 
 // Collect and trim tool outputs from agent execution steps
