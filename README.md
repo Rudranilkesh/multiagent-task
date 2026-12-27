@@ -2,6 +2,16 @@
 
 One workspace. Many agents.
 
+## Watch Agentra in 30 seconds
+
+See how to create a research bot, choose its tools, assign a task, and trace the answer back to its source.
+
+<a href="docs/demo/Agentra-Launch.mp4">
+  <img src="docs/demo/poster.webp" width="360" alt="Open the Agentra launch video (30 seconds)">
+</a>
+
+[Open the MP4](docs/demo/Agentra-Launch.mp4) · [Watch on LinkedIn](https://www.linkedin.com/feed/update/urn:li:ugcPost:7542959694827429888) · [Try Agentra](https://agentra-rosy.vercel.app)
+
 ## Clerk authentication
 
 Run npm ci in this directory and in client. Set MONGO_URI, CLIENT_URL (normally http://localhost:5173), CLERK_PUBLISHABLE_KEY and CLERK_SECRET_KEY in the server .env. Set VITE_CLERK_PUBLISHABLE_KEY from the same Clerk instance and VITE_API_BASE_URL in client/.env. Keep the secret on the server.
