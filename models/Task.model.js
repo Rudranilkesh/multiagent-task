@@ -32,6 +32,7 @@ const taskSchema = new mongoose.Schema({
     title: {type: String, required: true, trim: true, maxlength: 200},
     description: {type: String, required: true, maxlength: 8000},
     status: {type: String, default: "pending"},
+    runId: {type: String, default: null},
     executionLogs: {type: [executionLogSchema], default: []},
     browserActivity: {type: [browserActivitySchema], default: []},
     finalResult: {type: String, default: ""},
