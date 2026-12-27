@@ -1,3 +1,5 @@
+import { SearchBox, Pagination } from "../components/ui/CollectionControls.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
 import { useCollection } from "../services/useCollection.js";
 import { useState, useEffect } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -19,14 +21,18 @@ const FILTERS = [
     { key: "running", label: "Running" },
     { key: "completed", label: "Completed" },
     { key: "failed", label: "Failed" },
+    { key: "cancelled", label: "Cancelled" },
 ];
 
 export function TasksPage() {
+    const { canWrite } = useAuth();
     const navigate = useNavigate();
     const [searchParams, setSearchParams] = useSearchParams();
     const [bots, setBots] = useState([]);
+    const [botState, setBotState] = useState("loading");
     const [filter, setFilter] = useState("all");
-    const { items: tasks, loading, loadError, reload } = useCollection("tasks", "status", filter);
+    const collection = useCollection("tasks", "status", filter);
+    const { items: tasks, loading, loadError, reload } = collection;
 
     // Create modal
     const [showCreate, setShowCreate] = useState(searchParams.get("new") === "1");
@@ -40,11 +46,14 @@ export function TasksPage() {
     const [deleting, setDeleting] = useState(false);
 
     useEffect(() => {
-        api.get("/api/bots").then(({bots: liveBots}) => {
-            setBots(liveBots || []);
-            setBotId((curr) => curr || (liveBots?.[0]?._id || ""));
-        }).catch((err) => toast.error(err.response?.data?.error || "Failed to load bots."));
-    }, []);
+        if (!canWrite || !showCreate) return;
+        setBotState("loading");
+        api.get("/api/bots/options").then(({bots: liveBots}) => {
+            setBots(liveBots);
+            setBotState("ready");
+            setBotId(curr => liveBots.some(bot => bot._id === curr) ? curr : liveBots[0]?._id || "");
+        }).catch(() => setBotState("error"));
+    }, [canWrite, showCreate]);
 
     useEffect(() => {
         if (searchParams.get("new") === "1") {
@@ -83,14 +92,18 @@ export function TasksPage() {
         }
     };
 
+    const [cancelling, setCancelling] = useState(null);
     const handleCancel = async (e, task) => {
         e.stopPropagation();
         try {
+            setCancelling(task._id);
             await api.post(`/api/tasks/${task._id}/cancel`);
             toast.success("Task cancelled");
-            reload();
         } catch (err) {
             toast.error(err.response?.data?.error || "Failed to cancel task.");
+        } finally {
+            setCancelling(null);
+            reload();
         }
     };
 
@@ -109,10 +122,9 @@ export function TasksPage() {
         if (!deleteTarget) return;
         setDeleting(true);
         try {
-            await api.delete(`/api/tasks/${deleteTarget._id}`);
-            toast.success("Task deleted");
             setDeleteTarget(null);
-            reload();
+            await collection.remove(deleteTarget._id);
+            toast.success("Task deleted");
         } catch (err) {
             toast.error(err.response?.data?.error || "Failed to delete task.");
         } finally {
@@ -162,12 +174,12 @@ export function TasksPage() {
             className: "text-right",
             render: (row) => (
                 <div className="flex items-center justify-end gap-1">
-                    {["running", "pending"].includes(row.status) && (
-                        <button onClick={(e) => handleCancel(e, row)} title="Cancel task" className="p-1.5 text-zinc-400 hover:text-rose-400 rounded-full hover:bg-rose-500/10 transition cursor-pointer">
+                    {canWrite && ["running", "pending"].includes(row.status) && (
+                        <button onClick={(e) => handleCancel(e, row)} disabled={!!cancelling} aria-busy={cancelling === row._id} title="Cancel task" className="p-1.5 text-zinc-400 hover:text-rose-400 rounded-full hover:bg-rose-500/10 transition cursor-pointer">
                             <Ban className="size-3.5" />
                         </button>
                     )}
-                    {["failed", "cancelled"].includes(row.status) && (
+                    {canWrite && ["failed", "cancelled"].includes(row.status) && (
                         <button onClick={(e) => handleRetry(e, row)} title="Retry task" className="p-1.5 text-zinc-400 hover:text-zinc-100 rounded-full hover:bg-zinc-800 transition cursor-pointer">
                             <RotateCcw className="size-3.5" />
                         </button>
@@ -175,7 +187,7 @@ export function TasksPage() {
                     <Link to={`/tasks/${row._id}`} onClick={(e) => e.stopPropagation()} title="View details" className="p-1.5 text-zinc-400 hover:text-zinc-100 rounded-full hover:bg-zinc-800 transition">
                         <ExternalLink className="size-3.5" />
                     </Link>
-                    <button
+                    {canWrite && <button
                         onClick={(e) => {
                             e.stopPropagation();
                             setDeleteTarget(row);
@@ -184,7 +196,7 @@ export function TasksPage() {
                         className="p-1.5 text-zinc-400 hover:text-rose-400 rounded-full hover:bg-rose-500/10 transition cursor-pointer"
                     >
                         <Trash2 className="size-3.5" />
-                    </button>
+                    </button>}
                 </div>
             ),
         },
@@ -194,7 +206,7 @@ export function TasksPage() {
         <AppLayout
             title="Tasks"
             subtitle="Assign work to your bots and monitor live execution."
-            actions={
+            actions={canWrite &&
                 <Button size="sm" onClick={() => setShowCreate(true)}>
                     <Plus className="size-3.5" />
                     New Task
@@ -202,11 +214,11 @@ export function TasksPage() {
             }
         >
             {/* Filters */}
-            <div className="flex items-center gap-1.5 mb-5">
+            <div className="flex flex-wrap items-center gap-1.5 mb-4">
                 {FILTERS.map((f) => (
                     <button
                         key={f.key}
-                        onClick={() => setFilter(f.key)}
+                        onClick={() => { setFilter(f.key); collection.setPage(1); }}
                         className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-colors cursor-pointer ${filter === f.key ? "bg-zinc-100 text-zinc-950" : "bg-zinc-900 text-zinc-400 border border-zinc-800 hover:bg-zinc-800 hover:text-zinc-200"}`}
                     >
                         {f.label}
@@ -214,6 +226,7 @@ export function TasksPage() {
                 ))}
             </div>
 
+            <SearchBox collection={collection} />
             {loading ? (
                 <LoadingState message="Loading tasks..." />
             ) : loadError ? (
@@ -222,8 +235,8 @@ export function TasksPage() {
                 <EmptyState
                     icon={ListChecks}
                     title="No tasks found"
-                    description={filter === "all" ? "Create a task and assign it to one of your bots to get started." : `No ${filter} tasks right now.`}
-                    action={
+                    description={collection.query ? "Try another title or description." : !canWrite ? "No tasks match this filter." : filter === "all" ? "Create a task and assign it to one of your bots to get started." : `No ${filter} tasks right now.`}
+                    action={canWrite && !collection.query &&
                         <Button size="sm" onClick={() => setShowCreate(true)}>
                             <Plus className="size-3.5" />
                             Create Task
@@ -235,8 +248,10 @@ export function TasksPage() {
             )}
 
             {/* Create Task Modal */}
-            <Modal open={showCreate} onClose={closeCreate} title="Create New Task" description="Select a bot and describe what you want it to accomplish.">
-                {bots.length === 0 ? (
+            <Modal open={showCreate && canWrite} onClose={closeCreate} title="Create New Task" description="Select a bot and describe what you want it to accomplish.">
+                {botState === "loading" ? <LoadingState message="Loading bots..." />
+                    : botState === "error" ? <p role="alert">Could not load bots. Reopen this form to retry.</p>
+                    : bots.length === 0 ? (
                     <div className="text-center py-4 space-y-3">
                         <p className="text-xs text-zinc-400">You need at least one bot before creating a task.</p>
                         <Link to="/bots/new">
@@ -270,6 +285,7 @@ export function TasksPage() {
                 )}
             </Modal>
 
+            <Pagination collection={collection} />
             <ConfirmDialog open={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)} onConfirm={handleDelete} loading={deleting} title="Delete Task" description={`Delete "${deleteTarget?.title}" and its execution logs?`} confirmLabel="Delete" />
         </AppLayout>
     );
